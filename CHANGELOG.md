@@ -4,6 +4,14 @@ All notable changes to **AMP Watch for M5Stack StopWatch (`ESP32-S3`)** are docu
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- Pass the real audio buffer capacity to the stream library. The 24 KiB fallback uses reachable watermarks and reports an error when no buffer can be allocated.
+
+### Changed
+- Record requirements, implementation, QA, debugging, owner setup and release evidence in the shared StopWatch project stages.
+
 ## [v1.0.0] - 2026-12-02
 
 ### Added

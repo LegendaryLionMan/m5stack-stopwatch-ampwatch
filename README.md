@@ -56,6 +56,14 @@ Open **[`quick-reference.html`](quick-reference.html)** directly in Chrome or Ed
 
 ---
 
+## Project workflow
+
+Run `python tools/project.py status` for the active stage, `python tools/project.py check` for the layout, and `python tools/project.py verify` for configured checks.
+
+- [Requirements](00.%20Requirements/REQUIREMENTS.md) and [plan](01.%20Planning/PLAN.md)
+- [Implementation map](02.%20Implementation/MODULES.md), [test evidence](03.%20Testing/TESTING.md), and [bug report](03.%20Testing/BUG_REPORT.md)
+- [Development and upstream references](04.%20Documentation/DEVELOPMENT.md) and [release checklist](05.%20Go-Live/RELEASE.md)
+
 ## Quick Start for Developers
 
 ### Prerequisites

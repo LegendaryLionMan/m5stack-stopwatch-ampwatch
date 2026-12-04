@@ -39,3 +39,7 @@ Built from the `m5stack-stopwatch-casio` hardware starter template for the **M5S
    ```
 3. Only flash or open serial ports (`COM*`) when explicitly confirmed with the user.
 4. Follow `.github/skills/maintain-stopwatch-docs/SKILL.md` to keep `quick-reference.html`, `README.md`, `AGENTS.md`, and skills synced in the same change cycle.
+
+## Project workflow
+
+Start with `python tools/project.py status` and the [stopwatch-project skill](.agents/skills/stopwatch-project/SKILL.md). Use the [requirements](00.%20Requirements/REQUIREMENTS.md) and [test matrix](03.%20Testing/TESTING.md) for decisions and evidence. Keep [BUG_REPORT.md](03.%20Testing/BUG_REPORT.md) current during debug sessions.

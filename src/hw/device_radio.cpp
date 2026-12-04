@@ -17,8 +17,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <algorithm>
 #include <atomic>
 #include <memory>
+#include <new>
 
 #include "hw/device_feedback.h"
 #include "perf_bench.h"
@@ -32,12 +34,26 @@ namespace hw {
 namespace {
 
 constexpr size_t kStreamBufBytes = 256U * 1024U;
+constexpr size_t kFallbackStreamBufBytes = 24U * 1024U;
 constexpr size_t kBufferStartBytes = 48U * 1024U;
 constexpr size_t kBufferLowBytes = 12U * 1024U;
 constexpr uint32_t kBufferWaitMs = 4000;
 constexpr uint32_t kWifiWaitMs = 15000;
 constexpr uint32_t kStreamStallMs = 8000;
 constexpr uint32_t kRadioTaskStackBytes = 10240;
+
+constexpr size_t buffer_start_threshold(size_t capacity) {
+  return std::min(kBufferStartBytes, capacity * 3U / 4U);
+}
+
+constexpr size_t buffer_low_threshold(size_t capacity) {
+  return std::min(kBufferLowBytes, capacity / 4U);
+}
+
+static_assert(buffer_start_threshold(kStreamBufBytes) == kBufferStartBytes);
+static_assert(buffer_low_threshold(kStreamBufBytes) == kBufferLowBytes);
+static_assert(buffer_start_threshold(kFallbackStreamBufBytes) == 18U * 1024U);
+static_assert(buffer_low_threshold(kFallbackStreamBufBytes) == 6U * 1024U);
 
 class AudioOutputM5Speaker : public AudioOutput {
  public:
@@ -208,6 +224,7 @@ int32_t s_meter_lp = 0;
 int32_t s_meter_prev = 0;
 
 uint8_t* s_stream_buf = nullptr;
+size_t s_stream_capacity = 0;
 void* s_mp3_workspace = nullptr;
 AudioOutputM5Speaker s_audio_out(&M5.Speaker, kRadioSpeakerChannel);
 TaskHandle_t s_radio_task = nullptr;
@@ -572,17 +589,19 @@ bool has_pending_cmd(uint32_t my_seq) {
   return s_cmd_seq.load(std::memory_order_acquire) != my_seq;
 }
 
-bool wait_for_buffer(AudioFileSourceBuffer* buff, uint32_t target_bytes,
+uint8_t stream_fill_percent(size_t fill, size_t capacity) {
+  return static_cast<uint8_t>(std::min(fill, capacity) * 100U / capacity);
+}
+
+bool wait_for_buffer(AudioFileSourceBuffer* buff, size_t capacity,
                      uint32_t my_seq, bool* timed_out) {
   *timed_out = false;
   const uint32_t start_ms = millis();
-  while (buff->getFillLevel() < target_bytes) {
+  while (buff->getFillLevel() < buffer_start_threshold(capacity)) {
     if (has_pending_cmd(my_seq)) return false;
     const uint32_t fill = buff->getFillLevel();
-    const uint8_t pct =
-        static_cast<uint8_t>((fill * 100U) / static_cast<uint32_t>(kStreamBufBytes));
     portENTER_CRITICAL(&s_radio_mux);
-    s_snap.buffer_pct = pct > 100U ? 100U : pct;
+    s_snap.buffer_pct = stream_fill_percent(fill, capacity);
     portEXIT_CRITICAL(&s_radio_mux);
     if (!buff->isOpen()) break;
     if (millis() - start_ms >= kBufferWaitMs) {
@@ -666,6 +685,16 @@ void radio_task_entry(void*) {
     if (start_new) {
       cleanup_pipeline();
       starved = false;
+      if (s_stream_capacity == 0) {
+        s_radio_active.store(false, std::memory_order_release);
+        s_want_wifi.store(false, std::memory_order_release);
+        portENTER_CRITICAL(&s_radio_mux);
+        s_snap.want_playing = false;
+        portEXIT_CRITICAL(&s_radio_mux);
+        set_snapshot_status(RadioStatus::Error, "BUF MEM");
+        set_snapshot_title("Stream buffer unavailable");
+        continue;
+      }
       s_want_wifi.store(true, std::memory_order_release);
       s_radio_active.store(true, std::memory_order_release);
       set_snapshot_status(RadioStatus::Connecting);
@@ -717,9 +746,8 @@ void radio_task_entry(void*) {
       portEXIT_CRITICAL(&s_radio_mux);
 
       set_snapshot_status(RadioStatus::Buffering);
-      buff = (s_stream_buf != nullptr)
-                 ? new AudioFileSourceBuffer(source, s_stream_buf, kStreamBufBytes)
-                 : new AudioFileSourceBuffer(source, 24U * 1024U);
+      buff = new (std::nothrow)
+          AudioFileSourceBuffer(source, s_stream_buf, s_stream_capacity);
       if (buff == nullptr) {
         cleanup_pipeline();
         s_radio_active.store(false, std::memory_order_release);
@@ -731,7 +759,7 @@ void radio_task_entry(void*) {
       buff->read(&dummy, 0);
 
       bool timed_out = false;
-      if (!wait_for_buffer(buff, kBufferStartBytes, active_seq, &timed_out)) {
+      if (!wait_for_buffer(buff, s_stream_capacity, active_seq, &timed_out)) {
         cleanup_pipeline();
         continue;
       }
@@ -769,25 +797,23 @@ void radio_task_entry(void*) {
 
     if (decoder != nullptr && decoder->isRunning()) {
       const uint32_t fill = buff->getFillLevel();
-      const uint8_t pct =
-          static_cast<uint8_t>((fill * 100U) / static_cast<uint32_t>(kStreamBufBytes));
       const uint32_t sr = s_audio_out.getRate();
       portENTER_CRITICAL(&s_radio_mux);
-      s_snap.buffer_pct = pct > 100U ? 100U : pct;
+      s_snap.buffer_pct = stream_fill_percent(fill, s_stream_capacity);
       if (sr >= 8000U && sr <= 96000U) {
         s_snap.sample_hz = static_cast<uint16_t>(sr);
       }
       portEXIT_CRITICAL(&s_radio_mux);
 
       if (starved) {
-        if (fill >= kBufferStartBytes) {
+        if (fill >= buffer_start_threshold(s_stream_capacity)) {
           starved = false;
           set_snapshot_status(RadioStatus::Playing);
         }
-      } else if (fill < kBufferLowBytes && buff->isOpen()) {
+      } else if (fill < buffer_low_threshold(s_stream_capacity) && buff->isOpen()) {
         set_snapshot_status(RadioStatus::Buffering);
         bool timed_out = false;
-        if (!wait_for_buffer(buff, kBufferStartBytes, active_seq, &timed_out)) {
+        if (!wait_for_buffer(buff, s_stream_capacity, active_seq, &timed_out)) {
           continue;
         }
         starved = timed_out;
@@ -843,12 +869,15 @@ bool begin_radio() {
   s_audio_out.setMonitor(update_vu_from_pcm, nullptr);
   s_audio_out.setup();
 
+  s_stream_capacity = kStreamBufBytes;
   s_stream_buf = static_cast<uint8_t*>(
-      heap_caps_malloc(kStreamBufBytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+      heap_caps_malloc(s_stream_capacity, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
   if (s_stream_buf == nullptr) {
+    s_stream_capacity = kFallbackStreamBufBytes;
     s_stream_buf = static_cast<uint8_t*>(
-        heap_caps_malloc(24U * 1024U, MALLOC_CAP_8BIT));
+        heap_caps_malloc(s_stream_capacity, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
   }
+  if (s_stream_buf == nullptr) s_stream_capacity = 0;
   s_mp3_workspace = heap_caps_malloc(AudioGeneratorMP3::preAllocSize(),
                                      MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 
@@ -859,8 +888,8 @@ bool begin_radio() {
     Serial.println("[radio] failed to create Core-0 radio task.");
     return false;
   }
-  Serial.printf("[radio] engine ready (psram_buf=%s, mp3_prealloc=%s)\n",
-                s_stream_buf != nullptr ? "256K" : "none",
+  Serial.printf("[radio] engine ready (stream_buffer=%u KiB, mp3_prealloc=%s)\n",
+                static_cast<unsigned>(s_stream_capacity / 1024U),
                 s_mp3_workspace != nullptr ? "ok" : "heap");
   return true;
 }

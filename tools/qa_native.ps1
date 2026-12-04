@@ -4,6 +4,25 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+function Get-Sha256 {
+    param([string]$Path)
+
+    $stream = [System.IO.File]::OpenRead($Path)
+    try {
+        $sha256 = [System.Security.Cryptography.SHA256]::Create()
+        try {
+            return [System.BitConverter]::ToString($sha256.ComputeHash($stream))
+        }
+        finally {
+            $sha256.Dispose()
+        }
+    }
+    finally {
+        $stream.Dispose()
+    }
+}
+
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot ".."))
 $exe = [IO.Path]::GetFullPath((Join-Path $root ".pio\build\native\program.exe"))
 $referenceDir = Join-Path $root "qa_screenshots"
@@ -76,8 +95,8 @@ try {
             $mismatches++
             continue
         }
-        if ((Get-FileHash -LiteralPath $actualA -Algorithm SHA256).Hash -ne
-            (Get-FileHash -LiteralPath $actualB -Algorithm SHA256).Hash) {
+        if ((Get-Sha256 -Path $actualA) -ne
+            (Get-Sha256 -Path $actualB)) {
             Write-Output "FAIL: Replayed screenshot differs: $name."
             $mismatches++
         }
@@ -99,8 +118,8 @@ try {
                 Write-Output "FAIL: Missing visual reference $reference."
                 $mismatches++
             }
-            elseif ((Get-FileHash -LiteralPath $actual -Algorithm SHA256).Hash -ne
-                    (Get-FileHash -LiteralPath $reference -Algorithm SHA256).Hash) {
+            elseif ((Get-Sha256 -Path $actual) -ne
+                    (Get-Sha256 -Path $reference)) {
                 Write-Output "FAIL: Screenshot differs from reference: $name."
                 $mismatches++
             }
