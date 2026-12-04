@@ -1,0 +1,1100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AMP WATCH — Owner Quick Reference &amp; Setup Hub</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%23000000' stroke='%2300FF3B' stroke-width='2.5'/><rect x='7' y='10' width='18' height='12' rx='3' fill='%23141724' stroke='%2300FF3B' stroke-width='1.2'/></svg>">
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f3f6fa;
+      --surface: #ffffff;
+      --surface-alt: #eef3fb;
+      --ink: #111822;
+      --muted: #4b5a6d;
+      --border: #c9d5e6;
+      --blue: #226be0;
+      --red: #d93830;
+      --cyan-bg: #def8fb;
+      --cyan-border: #259fb0;
+      --ok: #15803d;
+      --warn: #b45309;
+      font: 14.5px/1.46 "Segoe UI", system-ui, -apple-system, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+    }
+    * { box-sizing: border-box; }
+    body { max-width: 1040px; margin: 0 auto; padding: 20px 18px 40px; }
+    h1, h2, h3 { line-height: 1.22; margin: 0; }
+    p { margin: 5px 0; }
+
+    .hero {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px;
+      padding: 18px 22px; border-radius: 12px;
+      background: #080b12; color: #f4f7fb; border: 2px solid #00c42e;
+    }
+    .hero-brand { display: flex; align-items: baseline; gap: 10px; }
+    .hero h1 { font-size: 24px; letter-spacing: 0.8px; color: #ffffff; }
+    .hero-model { color: #d4ae52; font-weight: 800; font-size: 21px; letter-spacing: 1px; }
+    .subtitle { color: #9db0c7; margin: 4px 0 0; font-size: 13.5px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+    .badge {
+      font-size: 11.5px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
+      background: #0f1a16; color: #3bff68; border: 1px solid #1b6b33;
+    }
+
+    .nav-bar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+      margin: 14px 0 6px; padding: 8px 10px; border-radius: 10px;
+      background: var(--surface); border: 1px solid var(--border);
+    }
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tab-btn {
+      cursor: pointer; border: 1px solid var(--border); background: var(--surface-alt); color: #162844;
+      border-radius: 8px; padding: 7px 14px; font-weight: 700; font-size: 13.5px;
+    }
+    .tab-btn.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .conn-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12.5px; }
+    .btn {
+      cursor: pointer; border: 1px solid transparent; border-radius: 8px; padding: 7px 13px;
+      font-weight: 700; font-size: 13px; background: var(--blue); color: #fff;
+    }
+    .btn.sec { background: var(--surface-alt); color: #162844; border-color: var(--border); }
+    .btn.teal { background: #137f8e; color: #fff; }
+    .btn.danger { background: var(--red); color: #fff; }
+    .btn.sm { padding: 5px 10px; font-size: 12px; }
+    .btn:disabled { opacity: 0.48; cursor: not-allowed; }
+    .conn-dot {
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+      background: #eef2f7; color: #3c4b5e; font-weight: 700; border: 1px solid var(--border);
+    }
+    .conn-dot.live { background: #dcfce7; color: #166534; border-color: #86efac; }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    h2 {
+      margin: 22px 0 10px; font-size: 15.5px; text-transform: uppercase; letter-spacing: 0.7px;
+      color: #162844; border-bottom: 2px solid var(--border); padding-bottom: 5px;
+      break-after: avoid;
+    }
+    h3 { font-size: 14.5px; margin-bottom: 5px; color: #0e1d35; }
+
+    .diagram-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px; break-inside: avoid;
+    }
+    .diagram-svg { display: block; width: 100%; height: auto; }
+    .callout-title { font: 700 12px/1.2 "Segoe UI", system-ui, sans-serif; fill: #0d2142; }
+    .callout-desc { font: 400 10.6px/1.25 "Segoe UI", system-ui, sans-serif; fill: #44556b; }
+    .callout-box { fill: #f7faff; stroke: #bfd2ee; stroke-width: 1.2; rx: 8; ry: 8; }
+    .pin-bg { fill: #226be0; }
+    .pin-bg-red { fill: #d93830; }
+    .pin-txt { font: 700 10.5px/1 "Segoe UI", system-ui, sans-serif; fill: #ffffff; text-anchor: middle; dominant-baseline: central; }
+    .leader { fill: none; stroke: #226be0; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+    .leader-red { fill: none; stroke: #d93830; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+    .controls-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 13px 15px; break-inside: avoid;
+    }
+    .card.highlight { background: var(--cyan-bg); border-color: var(--cyan-border); }
+    .pill {
+      display: inline-block; padding: 1px 8px; margin-right: 5px; border-radius: 5px;
+      font-size: 12px; font-weight: 700; color: #fff; background: #1d3252; vertical-align: middle;
+    }
+    .pill.red { background: var(--red); }
+    .pill.blue { background: var(--blue); }
+    .pill.teal { background: #137f8e; }
+    .card ul { margin: 7px 0 0; padding-left: 18px; }
+    .card li { margin: 4px 0; }
+
+    .modes-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px; }
+    figure {
+      margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 9px; break-inside: avoid;
+    }
+    figure img { display: block; width: 100%; height: auto; border-radius: 8px; background: #000; }
+    figcaption { margin-top: 7px; font-size: 12.2px; color: var(--muted); line-height: 1.35; }
+    figcaption strong { display: block; color: var(--ink); margin-bottom: 2px; }
+
+    table {
+      width: 100%; border-collapse: collapse; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 10px; overflow: hidden; font-size: 13.3px;
+      break-inside: avoid;
+    }
+    th, td { padding: 8px 11px; text-align: left; border-bottom: 1px solid #e4ebf5; vertical-align: top; }
+    th {
+      background: var(--surface-alt); font-weight: 700; font-size: 12px;
+      text-transform: uppercase; letter-spacing: 0.5px; color: #1d3458;
+    }
+    tr:last-child td { border-bottom: none; }
+    .tag {
+      display: inline-block; font: 700 11.5px/1.2 Consolas, monospace;
+      padding: 1px 6px; border-radius: 4px; background: #e8eff9; color: #163059;
+    }
+
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
+    .field label { display: block; font-size: 12.5px; font-weight: 700; color: #24364d; margin-bottom: 4px; }
+    .field input, .field select {
+      width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
+      background: #f9fbff; color: var(--ink); font: inherit;
+    }
+    .field small { display: block; margin-top: 3px; color: var(--muted); font-size: 11.8px; }
+    .checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+    .check-item {
+      display: flex; align-items: center; gap: 9px; padding: 9px 11px;
+      border-radius: 8px; border: 1px solid var(--border); background: #f9fbff; font-weight: 600;
+    }
+    .check-item input { width: 17px; height: 17px; accent-color: var(--blue); }
+    .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .station-row {
+      display: grid; grid-template-columns: 38px 190px 1fr auto auto; gap: 8px; align-items: center;
+      margin-top: 8px;
+    }
+    .station-row input {
+      width: 100%; padding: 7px 9px; border: 1px solid var(--border); border-radius: 7px;
+      background: #f9fbff; color: var(--ink); font: inherit;
+    }
+    .status-banner {
+      margin-top: 12px; padding: 9px 12px; border-radius: 8px; font-size: 13px; font-weight: 600;
+      background: var(--surface-alt); border: 1px solid var(--border); color: #1e3a5f;
+    }
+    .telem-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+    .telem-box {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 11px 13px;
+    }
+    .telem-box .k { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); font-weight: 700; }
+    .telem-box .v { font-size: 17px; font-weight: 800; color: #0f2342; margin-top: 2px; word-break: break-word; }
+    .log-box {
+      margin-top: 10px; background: #090e17; color: #c7d7ee; border-radius: 10px; padding: 12px 14px;
+      font: 12.5px/1.45 Consolas, "Courier New", monospace; min-height: 220px; max-height: 360px; overflow: auto;
+      white-space: pre-wrap; border: 1px solid #1e2d45;
+    }
+    .header-code {
+      background: #0f172a; color: #dbeafe; border-radius: 10px; padding: 12px; font: 12px/1.4 Consolas, monospace;
+      overflow-x: auto; white-space: pre; margin-top: 10px;
+    }
+
+    @media (max-width: 820px) {
+      .controls-grid, .modes-grid, .form-grid, .telem-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .station-row { grid-template-columns: 36px 1fr; }
+    }
+    @media (max-width: 560px) {
+      .controls-grid, .modes-grid, .form-grid, .checks, .telem-grid { grid-template-columns: 1fr; }
+      body { padding: 12px; }
+    }
+    @media print {
+      @page { size: auto; margin: 9mm; }
+      :root { background: #fff; font-size: 9pt; line-height: 1.32; }
+      body { max-width: none; padding: 0; }
+      .nav-bar, #tab-setup, #tab-live { display: none !important; }
+      #tab-qrc { display: block !important; }
+      .hero { background: #080c14; -webkit-print-color-adjust: exact; print-color-adjust: exact; padding: 10px 14px; }
+      .card, .diagram-card, figure, table { border-color: #9bb0cb; }
+      .modes-grid { grid-template-columns: repeat(3, 1fr); gap: 7px; }
+      h2 { margin: 12px 0 6px; font-size: 10.3pt; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div>
+      <div class="hero-brand">
+        <h1>AMP WATCH</h1>
+        <span class="hero-model">WINAMP 2.91</span>
+        <h1>· <span id="hero-city">PURE RADIO</span></h1>
+      </div>
+      <p class="subtitle">Wi-Fi Internet Radio Watch — Owner Quick Reference Card, Station Hub &amp; Live Console</p>
+    </div>
+    <div class="badges">
+      <span class="badge">Live Wi-Fi MP3 &amp; AAC Radio</span>
+      <span class="badge">Bass / Treble Bezel Meter</span>
+      <span class="badge">4 DSP EQ Profiles</span>
+      <span class="badge">Curved Station Playlist</span>
+    </div>
+  </header>
+
+  <nav class="nav-bar" aria-label="Watch Hub Views">
+    <div class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="qrc" role="tab" aria-selected="true">Quick Reference Card</button>
+      <button class="tab-btn" data-tab="setup" role="tab" aria-selected="false">Stations &amp; Setup</button>
+      <button class="tab-btn" data-tab="live" role="tab" aria-selected="false">Live Radio &amp; Logs</button>
+    </div>
+    <div class="conn-bar">
+      <span id="conn-badge" class="conn-dot">Not connected</span>
+      <button class="btn sec" id="btn-usb" onclick="connectSerial()">USB Link (Chrome/Edge)</button>
+      <button class="btn teal" onclick="window.print()">Print QRC</button>
+    </div>
+  </nav>
+
+  <!-- TAB 1: PRINT-READY OWNER QRC (ZERO DEV JARGON) -->
+  <main id="tab-qrc" class="tab-panel active">
+    <h2>Screen Elements Map</h2>
+    <section class="diagram-card">
+      <svg class="diagram-svg" viewBox="0 0 840 490" role="img" aria-label="Annotated AMP Watch dial layout showing every display element">
+        <rect x="186" y="11" width="468" height="468" rx="234" fill="#000000"/>
+        <image href="qa_screenshots/01_amp_live.png" x="186" y="11" width="468" height="468"/>
+
+        <!-- LEFT COLUMN CARDS -->
+        <rect class="callout-box" x="4" y="14" width="164" height="64"/>
+        <circle class="pin-bg-red" cx="18" cy="28" r="8.5"/><text class="pin-txt" x="18" y="28">1</text>
+        <text class="callout-title" x="32" y="32">AMP Titlebar Stripe</text>
+        <text class="callout-desc" x="14" y="49">Classic Winamp gold titlebar for</text>
+        <text class="callout-desc" x="14" y="64">AMP WATCH / PLAYLIST / SYSTEM.</text>
+        <polyline class="leader-red" points="168,46 250,46 354,67"/>
+        <circle class="pin-bg-red" cx="354" cy="67" r="7.5"/><text class="pin-txt" x="354" y="67">1</text>
+
+        <rect class="callout-box" x="4" y="92" width="164" height="64"/>
+        <circle class="pin-bg" cx="18" cy="106" r="8.5"/><text class="pin-txt" x="18" y="106">2</text>
+        <text class="callout-title" x="32" y="110">Channel &amp; Play Time</text>
+        <text class="callout-desc" x="14" y="127">Active preset slot (CH 01–12)</text>
+        <text class="callout-desc" x="14" y="142">plus elapsed playback MM:SS.</text>
+        <polyline class="leader" points="168,124 238,124 331,106"/>
+        <circle class="pin-bg" cx="331" cy="106" r="7.5"/><text class="pin-txt" x="331" y="106">2</text>
+
+        <rect class="callout-box" x="4" y="170" width="164" height="64"/>
+        <circle class="pin-bg" cx="18" cy="184" r="8.5"/><text class="pin-txt" x="18" y="184">3</text>
+        <text class="callout-title" x="32" y="188">Left Bezel: Bass Arc</text>
+        <text class="callout-desc" x="14" y="205">46 green micro-bars rising from</text>
+        <text class="callout-desc" x="14" y="220">bottom-center with peak cap.</text>
+        <polyline class="leader" points="168,202 194,202 212,181"/>
+        <circle class="pin-bg" cx="212" cy="181" r="7.5"/><text class="pin-txt" x="212" y="181">3</text>
+
+        <rect class="callout-box" x="4" y="248" width="164" height="64"/>
+        <circle class="pin-bg" cx="18" cy="262" r="8.5"/><text class="pin-txt" x="18" y="262">4</text>
+        <text class="callout-title" x="32" y="266">Station &amp; Stream LCD</text>
+        <text class="callout-desc" x="14" y="283">Station title, genre tag, codec,</text>
+        <text class="callout-desc" x="14" y="298">stereo indicator &amp; buffer fill.</text>
+        <polyline class="leader" points="168,280 260,280 348,179"/>
+        <circle class="pin-bg" cx="348" cy="179" r="7.5"/><text class="pin-txt" x="348" y="179">4</text>
+
+        <rect class="callout-box" x="4" y="326" width="164" height="64"/>
+        <circle class="pin-bg-red" cx="18" cy="340" r="8.5"/><text class="pin-txt" x="18" y="340">5</text>
+        <text class="callout-title" x="32" y="344">1/3s Track Marquee</text>
+        <text class="callout-desc" x="14" y="361">Live song title scrolling right-</text>
+        <text class="callout-desc" x="14" y="376">to-left in crisp 1/3 s steps.</text>
+        <polyline class="leader-red" points="168,358 242,358 341,235"/>
+        <circle class="pin-bg-red" cx="341" cy="235" r="7.5"/><text class="pin-txt" x="341" y="235">5</text>
+
+        <rect class="callout-box" x="4" y="404" width="164" height="64"/>
+        <circle class="pin-bg" cx="18" cy="418" r="8.5"/><text class="pin-txt" x="18" y="418">6</text>
+        <text class="callout-title" x="32" y="422">Thick Volume &amp; V-/V+</text>
+        <text class="callout-desc" x="14" y="439">Wide gradient volume slider flanked</text>
+        <text class="callout-desc" x="14" y="454">by chunky V- and V+ step keys.</text>
+        <polyline class="leader" points="168,436 244,436 284,282"/>
+        <circle class="pin-bg" cx="284" cy="282" r="7.5"/><text class="pin-txt" x="284" y="282">6</text>
+
+        <!-- RIGHT COLUMN CARDS -->
+        <rect class="callout-box" x="672" y="14" width="164" height="64"/>
+        <circle class="pin-bg" cx="686" cy="28" r="8.5"/><text class="pin-txt" x="686" y="28">7</text>
+        <text class="callout-title" x="700" y="32">Bitrate &amp; Sample Rate</text>
+        <text class="callout-desc" x="682" y="49">Detected audio bitrate (kbps)</text>
+        <text class="callout-desc" x="682" y="64">and stream rate (e.g. 128K 48K).</text>
+        <polyline class="leader" points="672,46 588,46 514,106"/>
+        <circle class="pin-bg" cx="514" cy="106" r="7.5"/><text class="pin-txt" x="514" y="106">7</text>
+
+        <rect class="callout-box" x="672" y="92" width="164" height="64"/>
+        <circle class="pin-bg-red" cx="686" cy="106" r="8.5"/><text class="pin-txt" x="686" y="106">8</text>
+        <text class="callout-title" x="700" y="110">ON AIR Status Pill</text>
+        <text class="callout-desc" x="682" y="127">Green ON AIR when streaming,</text>
+        <text class="callout-desc" x="682" y="142">amber BUFF or dim PAUSED.</text>
+        <polyline class="leader-red" points="672,124 606,124 534,157"/>
+        <circle class="pin-bg-red" cx="534" cy="157" r="7.5"/><text class="pin-txt" x="534" y="157">8</text>
+
+        <rect class="callout-box" x="672" y="170" width="164" height="64"/>
+        <circle class="pin-bg" cx="686" cy="184" r="8.5"/><text class="pin-txt" x="686" y="184">9</text>
+        <text class="callout-title" x="700" y="188">Right Bezel: Treble Arc</text>
+        <text class="callout-desc" x="682" y="205">46 independent high-band bars</text>
+        <text class="callout-desc" x="682" y="220">with thin silver peak-hold cap.</text>
+        <polyline class="leader" points="672,202 648,202 630,185"/>
+        <circle class="pin-bg" cx="630" cy="185" r="7.5"/><text class="pin-txt" x="630" y="185">9</text>
+
+        <rect class="callout-box" x="672" y="248" width="164" height="64"/>
+        <circle class="pin-bg" cx="686" cy="262" r="8.5"/><text class="pin-txt" x="686" y="262">10</text>
+        <text class="callout-title" x="700" y="266">Transport, EQ &amp; LIST</text>
+        <text class="callout-desc" x="682" y="283">6 silver 3D keys: |&lt; Play Stop</text>
+        <text class="callout-desc" x="682" y="298">&gt;| plus EQ &amp; Playlist toggles.</text>
+        <polyline class="leader" points="672,280 572,280 496,323"/>
+        <circle class="pin-bg" cx="496" cy="323" r="7.5"/><text class="pin-txt" x="496" y="323">10</text>
+
+        <rect class="callout-box" x="672" y="326" width="164" height="64"/>
+        <circle class="pin-bg" cx="686" cy="340" r="8.5"/><text class="pin-txt" x="686" y="340">11</text>
+        <text class="callout-title" x="700" y="344">Wi-Fi &amp; Buffer Strip</text>
+        <text class="callout-desc" x="682" y="361">Live Wi-Fi signal (dBm) &amp; buf %,</text>
+        <text class="callout-desc" x="682" y="376">or active VOL KEYS prompt.</text>
+        <polyline class="leader" points="672,358 580,358 498,361"/>
+        <circle class="pin-bg" cx="498" cy="361" r="7.5"/><text class="pin-txt" x="498" y="361">11</text>
+
+        <rect class="callout-box" x="672" y="404" width="164" height="64"/>
+        <circle class="pin-bg" cx="686" cy="418" r="8.5"/><text class="pin-txt" x="686" y="418">12</text>
+        <text class="callout-title" x="700" y="422">VOL / KEYS Toggle Pill</text>
+        <text class="callout-desc" x="682" y="439">Shows VOL %, EQ &amp; tap target to</text>
+        <text class="callout-desc" x="682" y="454">map [A] Vol- / [B] Vol+ for 6s.</text>
+        <polyline class="leader" points="672,436 550,436 478,397"/>
+        <circle class="pin-bg" cx="478" cy="397" r="7.5"/><text class="pin-txt" x="478" y="397">12</text>
+      </svg>
+    </section>
+
+    <h2>Buttons, Touch &amp; Wrist Motion</h2>
+    <div class="controls-grid">
+      <section class="card">
+        <h3><span class="pill red">Left Button</span> Playlist, System &amp; Vol-</h3>
+        <ul>
+          <li><strong>Short Press (Tap):</strong> Toggle between the main <strong>AMP WATCH</strong> player and the full curved <strong>AMP PLAYLIST</strong> (or step <strong>VOL -5%</strong> while <em>KEYS ON</em> is active).</li>
+          <li><strong>Hold (~0.4 s):</strong> Open or exit the 3-page <strong>AMP SYSTEM</strong> hub (Health &amp; Battery, Event Log, Phone Setup Hotspot).</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h3><span class="pill blue">Right Button</span> Tune, Play, Pages &amp; Vol+</h3>
+        <ul>
+          <li><strong>Main Screen:</strong> <strong>Tap</strong> skips straight to the <strong>Next Station</strong> (or steps <strong>VOL +5%</strong> while <em>KEYS ON</em> is active) · <strong>Hold</strong> (~0.4 s) toggles <strong>Play / Stop</strong>.</li>
+          <li><strong>AMP Playlist:</strong> <strong>Tap</strong> scrolls down the curved station list · <strong>Hold</strong> tunes the highlighted station &amp; returns.</li>
+          <li><strong>AMP System:</strong> <strong>Tap</strong> flips Page <code>1/3 → 2/3 → 3/3</code> · <strong>Hold</strong> mutes chirps (Pg 1), clears logs (Pg 2), or toggles Setup Hotspot (Pg 3).</li>
+        </ul>
+      </section>
+
+      <section class="card highlight">
+        <h3><span class="pill teal">Touchscreen</span> V-/V+, Slider, Keys &amp; EQ</h3>
+        <ul>
+          <li><strong>Volume Control:</strong> Tap <code>V-</code> / <code>V+</code> for instant 5% steps, drag across the thick slider bar, or tap the bottom <code>VOL | KEYS</code> pill to adjust volume with Left/Right buttons for 6 s.</li>
+          <li><strong>6-Button Bar:</strong> Tap <code>|&lt;</code> (Prev), <code>▶</code> (Play), <code>■</code> (Stop), <code>&gt;|</code> (Next), <code>EQ</code> (<code>BASS+ → FLAT → VOCAL → LOUD</code>), or <code>LIST</code> (Playlist toggle).</li>
+          <li><strong>Playlist Rows:</strong> Tap any curved station row in Playlist to tune and play immediately.</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h3><span class="pill">Audio, Power &amp; Battery</span> Smart Playback</h3>
+        <ul>
+          <li><strong>Built-In Speaker Output:</strong> Plays live MP3 &amp; AAC internet radio over Wi-Fi directly through the watch's built-in speaker (standard Bluetooth headsets are not supported by this watch chip).</li>
+          <li><strong>AMOLED Dim Display:</strong> After 25 seconds of inactivity, the screen dims to a pure black burn-in-safe view while music keeps playing uninterrupted.</li>
+          <li><strong>Smart Battery Sleep:</strong> When radio is stopped, Wi-Fi powers down cleanly and the watch enters battery light sleep after 90 s (waking on either button).</li>
+          <li><strong>Wrist Raise &amp; Shake:</strong> Raise wrist to light the screen; optionally enable <em>Wrist Shake Next Station</em> in Setup.</li>
+        </ul>
+      </section>
+    </div>
+
+    <h2>Screen States &amp; Modes Gallery</h2>
+    <div class="modes-grid">
+      <figure>
+        <img src="qa_screenshots/01_amp_live.png" alt="AMP Watch main face live streaming state">
+        <figcaption><strong>AMP WATCH (Live)</strong>46+46 Bass/Treble bezel arcs, silver peak caps, <code>1/3 s</code> marquee, thick <code>V-</code>/<code>V+</code> volume bar, 6-button bar &amp; <code>KEYS</code> pill.</figcaption>
+      </figure>
+      <figure>
+        <img src="qa_screenshots/02_amp_playlist.png" alt="AMP Watch curved playlist screen">
+        <figcaption><strong>AMP PLAYLIST</strong>Unboxed curved 5-row station selector (<code>&gt;</code> cursor, <code>*</code> playing) toggled with Left Button or <code>LIST</code>.</figcaption>
+      </figure>
+      <figure>
+        <img src="qa_screenshots/03_amp_buffering.png" alt="AMP Watch buffering AAC stream while charging">
+        <figcaption><strong>Buffering &amp; Charging</strong>Amber <code>BUFF</code> badge, AAC codec, buffer fill %, and live USB charging status.</figcaption>
+      </figure>
+      <figure>
+        <img src="qa_screenshots/04_amp_system_diag.png" alt="AMP System health and telemetry screen">
+        <figcaption><strong>AMP SYSTEM (3 Pages)</strong>Battery voltage, Wi-Fi RSSI &amp; stream health, RAM metrics, 24-entry event log, and Hotspot Setup Key.</figcaption>
+      </figure>
+      <figure>
+        <img src="qa_screenshots/05_amp_aod_dim.png" alt="AMP Watch Always-On Display ultra-dim black mode">
+        <figcaption><strong>Always-On Dim (AOD)</strong>Pure `#000000` AMOLED saver showing low-glare station/state readout while audio streams.</figcaption>
+      </figure>
+      <figure>
+        <img src="qa_screenshots/06_amp_offline.png" alt="AMP Watch offline baseline">
+        <figcaption><strong>Offline / Paused</strong>Clean dim `PAUSED` baseline when stopped or waiting for Wi-Fi configuration.</figcaption>
+      </figure>
+    </div>
+
+    <h2>Icons &amp; Readout Cheat Sheet</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Indicator</th>
+          <th>Meaning</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="tag">L / R BEZEL ARCS</span></td>
+          <td>Left bezel rises with Bass energy; Right bezel rises with Treble energy.</td>
+          <td>Silver-grey peak-hold caps glide gently downward after musical hits.</td>
+        </tr>
+        <tr>
+          <td><span class="tag">CH 03 · MP3 · 48K</span></td>
+          <td>Active preset number (<code>01–12</code>), codec, bitrate, and sample rate.</td>
+          <td>Supports both MP3 and AAC/AAC+ HTTP &amp; HTTPS streams.</td>
+        </tr>
+        <tr>
+          <td><span class="tag">ON AIR / BUFF / PAUSED</span></td>
+          <td>Live playback badge in the main Station LCD.</td>
+          <td>Green when playing, amber while filling buffer, dim green when stopped.</td>
+        </tr>
+        <tr>
+          <td><span class="tag">EQ:BASS+ / FLAT / VOCAL / LOUD</span></td>
+          <td>4 built-in sound shaping profiles selectable on the watch.</td>
+          <td>Saved automatically across reboots.</td>
+        </tr>
+        <tr>
+          <td><span class="tag">PORT 3/3</span></td>
+          <td>Shows your watch's Wi-Fi setup hotspot name (<code>RADIO-SW-...</code>), password, and Setup Key.</td>
+          <td>Hold Left button for System, tap Right button to <code>3/3</code>, then hold Right button to open portal.</td>
+        </tr>
+      </tbody>
+    </table>
+  </main>
+
+  <!-- TAB 2: STATIONS & LIVE CONFIGURATION PORTAL -->
+  <section id="tab-setup" class="tab-panel">
+    <h2>Stations, Wi-Fi &amp; Watch Settings</h2>
+    <div class="card">
+      <p>Edit your <strong>12 web radio presets</strong>, Wi-Fi network, volume, sleep timers, and alarm directly on your watch using either a <strong>USB-C cable</strong> (Chrome / Edge) or the watch's built-in <strong>Wi-Fi Portal</strong>.</p>
+      <div class="form-grid">
+        <div class="field">
+          <label for="http-host">Watch Hotspot Address &amp; Setup Key (Optional HTTP Link)</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <input id="http-host" style="flex:1.2;min-width:160px" value="http://192.168.4.1" placeholder="http://192.168.4.1">
+            <input id="http-token" type="password" style="flex:1;min-width:130px" placeholder="On-watch Setup Key">
+            <button class="btn sec" onclick="connectHttp()">Connect HTTP</button>
+          </div>
+          <small>Hold Right button on System Page 3 to start WPA2 hotspot <code>RADIO-SW-...</code>, join with the shown password, and enter the on-watch Setup Key.</small>
+        </div>
+        <div class="field">
+          <label>Quick Timezone Presets</label>
+          <div class="presets">
+            <button class="btn sec" onclick="applyPreset('ZURICH','CET-1CEST,M3.5.0,M10.5.0/3')">Zurich</button>
+            <button class="btn sec" onclick="applyPreset('LONDON','GMT0BST,M3.5.0/1,M10.5.0')">London</button>
+            <button class="btn sec" onclick="applyPreset('NEW YORK','EST5EDT,M3.2.0,M11.1.0')">New York</button>
+            <button class="btn sec" onclick="applyPreset('TOKYO','JST-9')">Tokyo</button>
+          </div>
+        </div>
+      </div>
+
+      <h3 style="margin-top:16px">Radio Station Presets (1–12)</h3>
+      <div id="station-editor"></div>
+      <div class="presets">
+        <button class="btn sec sm" onclick="addStationRow()">+ Add Station</button>
+        <button class="btn sec sm" onclick="restoreDefaultStations()">Load Default Stations</button>
+      </div>
+
+      <div class="form-grid" style="margin-top:14px">
+        <div class="field">
+          <label for="cfg-city">Dial Label (max 11 chars)</label>
+          <input id="cfg-city" maxlength="11" value="ZURICH">
+        </div>
+        <div class="field">
+          <label for="cfg-tz">Timezone (POSIX TZ)</label>
+          <input id="cfg-tz" value="CET-1CEST,M3.5.0,M10.5.0/3">
+        </div>
+        <div class="field">
+          <label for="cfg-ssid">Wi-Fi Network Name (SSID)</label>
+          <input id="cfg-ssid" list="scan-list" placeholder="Home Wi-Fi SSID (blank for offline)">
+          <datalist id="scan-list"></datalist>
+        </div>
+        <div class="field">
+          <label for="cfg-pass">Wi-Fi Password</label>
+          <input id="cfg-pass" type="password" placeholder="Leave blank to keep stored password on same SSID">
+        </div>
+        <div class="field">
+          <label for="cfg-vol">Default Speaker Volume (%)</label>
+          <input id="cfg-vol" type="number" min="0" max="100" value="65">
+        </div>
+        <div class="field">
+          <label for="cfg-eq">Default DSP EQ Profile</label>
+          <select id="cfg-eq">
+            <option value="0">BASS+ (Warm Low End)</option>
+            <option value="1">FLAT (Bypass)</option>
+            <option value="2">VOCAL (Clear Midrange)</option>
+            <option value="3">LOUD (Bass + Treble Smile)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="cfg-el">Backlight Boost Duration (seconds)</label>
+          <input id="cfg-el" type="number" min="2" max="30" value="5">
+        </div>
+        <div class="field">
+          <label for="cfg-aod">Always-On Dim Delay (seconds, 0 = off)</label>
+          <input id="cfg-aod" type="number" min="0" max="600" value="25">
+        </div>
+        <div class="field">
+          <label for="cfg-sleep">Battery Sleep Delay when Idle (seconds, 0 = AOD only)</label>
+          <input id="cfg-sleep" type="number" min="0" max="3600" value="90">
+        </div>
+        <div class="field">
+          <label>Quick Display &amp; Audio Test</label>
+          <div class="presets">
+            <button class="btn sec" onclick="sendAction('mode')">Toggle Playlist</button>
+            <button class="btn sec" onclick="sendAction('lcd_test')">AMP LCD Test</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="checks">
+        <label class="check-item"><input id="cfg-wifi-open" type="checkbox" onchange="toggleOpenWifi()"> Open Wi-Fi Network (no password)</label>
+        <label class="check-item"><input id="cfg-autoplay" type="checkbox"> Autoplay Active Station on Boot</label>
+        <label class="check-item"><input id="cfg-haptic" type="checkbox" checked> Vibration Motor Pulses</label>
+        <label class="check-item"><input id="cfg-speaker" type="checkbox" checked> UI Key Chirps</label>
+        <label class="check-item"><input id="cfg-tilt" type="checkbox" checked> Wrist Raise Tilt-to-Wake</label>
+        <label class="check-item"><input id="cfg-shake" type="checkbox"> Wrist Shake Skips to Next Station</label>
+      </div>
+
+      <div class="presets" style="margin-top:14px">
+        <button class="btn sec" onclick="readWatchConfig()">Read from Watch</button>
+        <button class="btn" onclick="saveWatchConfig()">Save Directly to Watch</button>
+        <button class="btn danger" onclick="sendAction('reset_config')">Reset Watch to Defaults</button>
+        <button class="btn teal" onclick="generateHeaderFile()">Generate Offline Header Snippet</button>
+      </div>
+      <div id="setup-msg" class="status-banner">Ready — connect via USB (Chrome/Edge), Watch HTTP Portal, or export a config header below.</div>
+      <pre id="header-preview" class="header-code" style="display:none"></pre>
+    </div>
+  </section>
+
+  <!-- TAB 3: LIVE TELEMETRY & LOGS -->
+  <section id="tab-live" class="tab-panel">
+    <h2>Live Radio Controls, Telemetry &amp; Logs</h2>
+    <div class="card">
+      <div class="presets">
+        <button class="btn" onclick="refreshTelemetry()">Refresh Status &amp; Logs</button>
+        <button class="btn" onclick="sendAction('radio_toggle')">Play / Stop</button>
+        <button class="btn sec" onclick="sendAction('radio_prev')">Prev Station</button>
+        <button class="btn sec" onclick="sendAction('radio_next')">Next Station</button>
+        <button class="btn sec" onclick="sendAction('vol_down')">Vol -5%</button>
+        <button class="btn sec" onclick="sendAction('vol_up')">Vol +5%</button>
+        <button class="btn sec" onclick="sendAction('sleep_cycle')">Sleep Timer</button>
+        <button class="btn sec" onclick="sendAction('el')">Toggle EL Light</button>
+        <button class="btn sec" onclick="sendAction('beep')">Test Beep</button>
+        <button class="btn sec" onclick="sendAction('haptic')">Test Vibration</button>
+        <button class="btn sec" onclick="sendAction('mode')">Switch Mode</button>
+        <button class="btn sec" onclick="sendAction('portal_on')">Portal ON</button>
+        <button class="btn sec" onclick="sendAction('portal_off')">Portal OFF</button>
+        <button id="btn-erase-core" class="btn danger" style="display:none" onclick="sendAction('erase_coredump')">Erase Crash Dump</button>
+      </div>
+      <div class="telem-grid">
+        <div class="telem-box"><div class="k">Now Playing</div><div id="t-radio" class="v">--</div></div>
+        <div class="telem-box"><div class="k">Battery</div><div id="t-bat" class="v">--</div></div>
+        <div class="telem-box"><div class="k">Wi-Fi / RSSI</div><div id="t-wifi" class="v">--</div></div>
+        <div class="telem-box"><div class="k">RAM / CPU</div><div id="t-mem" class="v">--</div></div>
+      </div>
+      <div id="t-track" class="status-banner" style="margin-top:10px">Stream Title: --</div>
+      <div id="t-health" class="status-banner" style="margin-top:8px">Connect watch over USB or HTTP Portal to inspect live radio state, battery, crash health, and event logs.</div>
+      <div id="live-logs" class="log-box">Waiting for watch logs...</div>
+    </div>
+  </section>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const DEFAULT_STATIONS = [
+      { name: 'RADIO PARADISE', url: 'http://stream.radioparadise.com/mp3-128' },
+      { name: 'FIP', url: 'http://icecast.radiofrance.fr/fip-midfi.mp3' },
+      { name: 'FIP JAZZ', url: 'http://icecast.radiofrance.fr/fipjazz-midfi.mp3' },
+      { name: 'FRANCE MUSIQUE', url: 'http://icecast.radiofrance.fr/francemusique-midfi.mp3' },
+      { name: 'KEXP 90.3', url: 'http://kexp-mp3-128.streamguys1.com/kexp128.mp3' },
+      { name: 'CLASSIC FM', url: 'http://media-ice.musicradio.com:80/ClassicFMMP3' },
+      { name: '181.FM BEATLES', url: 'http://listen.181fm.com/181-beatles_128k.mp3' },
+      { name: 'BBC WORLD SVC', url: 'http://stream.live.vc.bbcmedia.co.uk/bbc_world_service' }
+    ];
+    let stationsList = DEFAULT_STATIONS.map(s => ({ ...s }));
+    let activeStationIdx = 0;
+
+    let serialPort = null;
+    let serialReader = null;
+    let serialWriter = null;
+    let serialPipeDone = null;
+    let serialEpoch = 0;
+    let httpBase = '';
+    let httpToken = '';
+    let nextSerialReqId = 1;
+    const pendingSerialRequests = new Map();
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.classList.toggle('active', b === btn);
+          b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+        });
+        document.querySelectorAll('.tab-panel').forEach(p => {
+          p.classList.toggle('active', p.id === 'tab-' + btn.dataset.tab);
+        });
+      });
+    });
+
+    function renderStationEditor() {
+      const root = $('station-editor');
+      root.textContent = '';
+      stationsList.forEach((st, idx) => {
+        const row = document.createElement('div');
+        row.className = 'station-row';
+
+        const num = document.createElement('span');
+        num.className = 'tag';
+        num.textContent = String(idx + 1).padStart(2, '0');
+
+        const nIn = document.createElement('input');
+        nIn.maxLength = 23;
+        nIn.placeholder = 'Station Name';
+        nIn.value = st.name || '';
+        nIn.oninput = () => { stationsList[idx].name = nIn.value; };
+
+        const uIn = document.createElement('input');
+        uIn.maxLength = 191;
+        uIn.placeholder = 'http:// or https:// stream URL';
+        uIn.value = st.url || '';
+        uIn.oninput = () => { stationsList[idx].url = uIn.value; };
+
+        const tuneBtn = document.createElement('button');
+        tuneBtn.className = 'btn sec sm';
+        tuneBtn.textContent = (idx === activeStationIdx) ? 'Active ★' : 'Tune';
+        tuneBtn.onclick = () => {
+          activeStationIdx = idx;
+          renderStationEditor();
+          sendAction('radio_tune', { station: idx });
+        };
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'btn danger sm';
+        delBtn.textContent = 'Del';
+        delBtn.disabled = stationsList.length <= 1;
+        delBtn.onclick = () => {
+          if (stationsList.length <= 1) return;
+          stationsList.splice(idx, 1);
+          if (activeStationIdx >= stationsList.length) activeStationIdx = 0;
+          renderStationEditor();
+        };
+
+        row.appendChild(num);
+        row.appendChild(nIn);
+        row.appendChild(uIn);
+        row.appendChild(tuneBtn);
+        row.appendChild(delBtn);
+        root.appendChild(row);
+      });
+    }
+
+    function addStationRow() {
+      if (stationsList.length >= 12) return;
+      stationsList.push({ name: 'NEW STATION', url: 'http://' });
+      renderStationEditor();
+    }
+
+    function restoreDefaultStations() {
+      stationsList = DEFAULT_STATIONS.map(s => ({ ...s }));
+      activeStationIdx = 0;
+      renderStationEditor();
+    }
+
+    function setConnBadge(text, live) {
+      const el = $('conn-badge');
+      el.textContent = text;
+      el.classList.toggle('live', !!live);
+    }
+
+    function appendLogLine(line) {
+      const box = $('live-logs');
+      if (box.textContent === 'Waiting for watch logs...') box.textContent = '';
+      box.textContent += line + '\n';
+      const lines = box.textContent.split('\n');
+      if (lines.length > 160) {
+        box.textContent = lines.slice(-140).join('\n');
+      }
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function applyPreset(city, tz) {
+      $('cfg-city').value = city;
+      $('cfg-tz').value = tz;
+      $('hero-city').textContent = city;
+    }
+
+    function toggleOpenWifi() {
+      const open = $('cfg-wifi-open').checked;
+      $('cfg-pass').disabled = open;
+      if (open) $('cfg-pass').value = '';
+    }
+
+    function clearPendingSerialRequests(reason) {
+      for (const [, entry] of pendingSerialRequests.entries()) {
+        clearTimeout(entry.timer);
+        entry.reject(new Error(reason));
+      }
+      pendingSerialRequests.clear();
+    }
+
+    async function closeSerialPort(reason) {
+      serialEpoch++;
+      clearPendingSerialRequests(reason || 'USB Serial closed');
+      const r = serialReader;
+      const w = serialWriter;
+      const p = serialPort;
+      const pipe = serialPipeDone;
+      serialReader = null;
+      serialWriter = null;
+      serialPort = null;
+      serialPipeDone = null;
+      try { if (r) await r.cancel(); } catch (_) {}
+      try { if (pipe) await pipe; } catch (_) {}
+      try { if (w) w.releaseLock(); } catch (_) {}
+      try { if (p) await p.close(); } catch (_) {}
+      setConnBadge(httpBase ? ('HTTP ' + httpBase.replace(/^https?:\/\//, '')) : 'Not connected', !!httpBase);
+      $('btn-usb').textContent = 'USB Link (Chrome/Edge)';
+    }
+
+    async function connectSerial() {
+      if (!('serial' in navigator)) {
+        $('setup-msg').textContent = 'Web Serial requires desktop Chrome or Edge. Use the Watch Wi-Fi Portal or Offline Header button instead.';
+        return;
+      }
+      try {
+        if (serialPort) {
+          await closeSerialPort('Disconnected by user');
+          setConnBadge(httpBase ? ('HTTP ' + httpBase.replace(/^https?:\/\//, '')) : 'Disconnected', !!httpBase);
+          return;
+        }
+        const port = await navigator.serial.requestPort();
+        await port.open({ baudRate: 115200 });
+        const epoch = ++serialEpoch;
+        serialPort = port;
+        serialWriter = port.writable.getWriter();
+        setConnBadge('USB Connected', true);
+        $('btn-usb').textContent = 'Disconnect USB';
+        readSerialLoop(port, epoch);
+        const ping = await sendSerialCmd({ cmd: 'ping' });
+        if (ping && ping.ok) {
+          $('setup-msg').textContent = 'USB Serial linked to AMP Watch.';
+          await readWatchConfig();
+          await refreshTelemetry();
+        }
+      } catch (e) {
+        await closeSerialPort('USB connection failed');
+        $('setup-msg').textContent = 'USB connection canceled or busy (' + e.message + ').';
+      }
+    }
+
+    async function readSerialLoop(port, epoch) {
+      const decoder = new TextDecoderStream();
+      serialPipeDone = port.readable.pipeTo(decoder.writable).catch(() => {});
+      const reader = decoder.readable.getReader();
+      serialReader = reader;
+      let buf = '';
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += value;
+          let nl;
+          while ((nl = buf.indexOf('\n')) >= 0) {
+            const line = buf.slice(0, nl).trim();
+            buf = buf.slice(nl + 1);
+            if (!line) continue;
+            if (line.startsWith('@JSON:')) {
+              try {
+                const msg = JSON.parse(line.slice(6));
+                if (msg && msg.id !== undefined && msg.id !== null &&
+                    pendingSerialRequests.has(msg.id)) {
+                  const entry = pendingSerialRequests.get(msg.id);
+                  pendingSerialRequests.delete(msg.id);
+                  clearTimeout(entry.timer);
+                  entry.resolve(msg);
+                }
+              } catch (_) {}
+            } else {
+              appendLogLine(line);
+            }
+          }
+        }
+      } catch (_) {}
+      finally {
+        try { reader.releaseLock(); } catch (_) {}
+        if (epoch === serialEpoch && serialPort === port) {
+          await closeSerialPort('USB Serial disconnected');
+        }
+      }
+    }
+
+    async function sendSerialCmd(obj, timeoutMs = 3000) {
+      if (!serialWriter || !serialPort) throw new Error('USB Serial not open');
+      const id = nextSerialReqId++;
+      const wireObj = Object.assign({}, obj, { id });
+      const payload = new TextEncoder().encode(JSON.stringify(wireObj) + '\n');
+      const p = new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          pendingSerialRequests.delete(id);
+          reject(new Error('Watch response timed out'));
+        }, timeoutMs);
+        pendingSerialRequests.set(id, { resolve, reject, timer });
+      });
+      try {
+        await serialWriter.write(payload);
+      } catch (err) {
+        const entry = pendingSerialRequests.get(id);
+        if (entry) {
+          pendingSerialRequests.delete(id);
+          clearTimeout(entry.timer);
+        }
+        p.catch(() => {});
+        throw err;
+      }
+      return p;
+    }
+
+    function httpHeaders(extra) {
+      const h = Object.assign({}, extra || {});
+      const tok = httpToken || $('http-token').value.trim();
+      if (tok) h['X-Setup-Token'] = tok;
+      return h;
+    }
+
+    async function httpFetchJson(url, opts) {
+      const o = Object.assign({}, opts || {});
+      o.headers = httpHeaders(o.headers);
+      const res = await fetch(url, o);
+      let data = null;
+      try { data = await res.json(); } catch (_) { data = { ok: false, error: 'http_' + res.status }; }
+      if (res.status === 401 || res.status === 403) {
+        throw new Error('Unauthorized — enter the Setup Key shown on your watch (System Page 3).');
+      }
+      if (!res.ok && (!data || data.ok !== false)) {
+        throw new Error('HTTP ' + res.status);
+      }
+      return data;
+    }
+
+    function renderScanOptions(aps) {
+      const list = $('scan-list');
+      list.textContent = '';
+      for (const a of (aps || [])) {
+        const opt = document.createElement('option');
+        opt.value = a.ssid || '';
+        opt.textContent = (a.ssid || '') + ' (' + a.rssi + ' dBm)';
+        list.appendChild(opt);
+      }
+    }
+
+    async function connectHttp() {
+      const candidate = $('http-host').value.trim().replace(/\/+$/, '');
+      const tok = $('http-token').value.trim();
+      if (!candidate) return;
+      if (!tok) {
+        $('setup-msg').textContent = 'Enter the on-watch Setup Key shown on System Page 3 first.';
+        return;
+      }
+      httpToken = tok;
+      try {
+        const st = await httpFetchJson(candidate + '/api/status');
+        if (st && st.ok) {
+          httpBase = candidate;
+          setConnBadge('HTTP ' + candidate.replace(/^https?:\/\//, ''), true);
+          $('setup-msg').textContent = 'Connected to Watch HTTP Portal at ' + httpBase;
+          updateTelemetryUi(st);
+          await readWatchConfig();
+          await refreshTelemetry();
+        }
+      } catch (e) {
+        $('setup-msg').textContent = 'HTTP link failed: ' + e.message;
+      }
+    }
+
+    function applyConfigToForm(cf) {
+      if (!cf) return;
+      if (cf.city) {
+        $('cfg-city').value = cf.city;
+        $('hero-city').textContent = cf.city;
+      }
+      if (cf.tz) $('cfg-tz').value = cf.tz;
+      $('cfg-ssid').value = cf.ssid || '';
+      $('cfg-pass').value = '';
+      $('cfg-wifi-open').checked = !!(cf.ssid && !cf.wifi_set);
+      $('cfg-pass').placeholder = cf.wifi_set
+        ? 'Leave blank to keep stored password on same SSID'
+        : 'Open network (no password)';
+      toggleOpenWifi();
+      $('cfg-vol').value = cf.volume ?? 65;
+      $('cfg-eq').value = String(cf.eq_mode ?? 0);
+      $('cfg-autoplay').checked = !!cf.autoplay;
+      $('cfg-aod').value = cf.aod_s ?? 25;
+      $('cfg-sleep').value = cf.sleep_s ?? 90;
+      $('cfg-el').value = cf.el_s ?? 5;
+      $('cfg-haptic').checked = !!cf.haptic;
+      $('cfg-speaker').checked = !!cf.speaker;
+      $('cfg-tilt').checked = !!cf.tilt_wake;
+      $('cfg-shake').checked = !!cf.shake_skip;
+      if (Array.isArray(cf.stations) && cf.stations.length > 0) {
+        stationsList = cf.stations.map(s => ({ name: s.name || '', url: s.url || '' }));
+      }
+      activeStationIdx = cf.active_station ?? 0;
+      renderStationEditor();
+    }
+
+    function collectConfigForm() {
+      const clearPass = $('cfg-wifi-open').checked;
+      const cfg = {
+        city: ($('cfg-city').value || 'ZURICH').toUpperCase().trim().slice(0, 11),
+        tz: $('cfg-tz').value.trim() || 'CET-1CEST,M3.5.0,M10.5.0/3',
+        ssid: $('cfg-ssid').value.trim(),
+        clear_pass: clearPass,
+        volume: parseInt($('cfg-vol').value || '65', 10),
+        eq_mode: parseInt($('cfg-eq').value || '0', 10),
+        autoplay: $('cfg-autoplay').checked,
+        aod_s: parseInt($('cfg-aod').value || '25', 10),
+        sleep_s: parseInt($('cfg-sleep').value || '90', 10),
+        el_s: parseInt($('cfg-el').value || '5', 10),
+        alarm_en: false,
+        alarm_radio: false,
+        alarm_h: 7,
+        alarm_m: 30,
+        haptic: $('cfg-haptic').checked,
+        speaker: $('cfg-speaker').checked,
+        chime: false,
+        quiet_h: true,
+        retro: true,
+        tilt_wake: $('cfg-tilt').checked,
+        shake_skip: $('cfg-shake').checked,
+        stations: stationsList.map(s => ({ name: (s.name || '').trim(), url: (s.url || '').trim() })),
+        active_station: Math.min(activeStationIdx, Math.max(0, stationsList.length - 1))
+      };
+      if (!clearPass && $('cfg-pass').value) cfg.pass = $('cfg-pass').value;
+      return cfg;
+    }
+
+    async function readWatchConfig() {
+      try {
+        if (serialPort) {
+          const r = await sendSerialCmd({ cmd: 'get_config' });
+          if (r.ok && r.config) applyConfigToForm(r.config);
+          $('setup-msg').textContent = 'Loaded active stations & settings from Watch flash via USB.';
+        } else if (httpBase) {
+          const cf = await httpFetchJson(httpBase + '/api/config');
+          applyConfigToForm(cf);
+          const sc = await httpFetchJson(httpBase + '/api/scan').catch(() => ({ aps: [] }));
+          renderScanOptions(sc.aps || []);
+          $('setup-msg').textContent = 'Loaded active stations & settings via Watch HTTP Portal.';
+        } else {
+          $('setup-msg').textContent = 'Connect via USB or HTTP Portal first.';
+        }
+      } catch (e) {
+        $('setup-msg').textContent = 'Read failed: ' + e.message;
+      }
+    }
+
+    async function saveWatchConfig() {
+      const cfg = collectConfigForm();
+      try {
+        let r = null;
+        if (serialPort) {
+          r = await sendSerialCmd({ cmd: 'set_config', config: cfg });
+          $('setup-msg').textContent = r.ok
+            ? 'Saved stations & settings persistently to Watch flash via USB!'
+            : ('Watch rejected config update: ' + (r.error || 'failed'));
+        } else if (httpBase) {
+          r = await httpFetchJson(httpBase + '/api/config', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cfg)
+          });
+          $('setup-msg').textContent = r.ok
+            ? 'Saved stations & settings persistently via Watch HTTP Portal!'
+            : ('Watch rejected config update: ' + (r.error || 'failed'));
+        } else {
+          generateHeaderFile();
+          $('setup-msg').textContent = 'No live connection — generated offline header snippet below instead.';
+          return;
+        }
+        if (r && r.ok) {
+          $('hero-city').textContent = cfg.city;
+          $('cfg-pass').value = '';
+          await refreshTelemetry();
+        }
+      } catch (e) {
+        $('setup-msg').textContent = 'Save failed: ' + e.message;
+      }
+    }
+
+    async function sendAction(name, extra) {
+      try {
+        let r = null;
+        if (serialPort) {
+          r = await sendSerialCmd(Object.assign({ cmd: 'action', name }, extra || {}));
+        } else if (httpBase) {
+          r = await httpFetchJson(httpBase + '/api/action', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(Object.assign({ name }, extra || {}))
+          });
+        } else {
+          $('setup-msg').textContent = 'Connect via USB or Watch HTTP Portal first.';
+          return;
+        }
+        if (r && !r.ok) {
+          $('setup-msg').textContent = 'Watch command failed: ' + (r.error || name);
+          return;
+        }
+        $('setup-msg').textContent = 'Sent watch command: ' + name;
+        setTimeout(refreshTelemetry, 250);
+      } catch (e) {
+        $('setup-msg').textContent = 'Command failed: ' + e.message;
+      }
+    }
+
+    function updateTelemetryUi(st) {
+      if (!st) return;
+      if (st.city) $('hero-city').textContent = st.city;
+      $('t-radio').textContent =
+        (st.radio_status || 'STOP') + ' · ' + (st.station_name || '--') +
+        ' (' + (st.radio_codec || '---') + ' ' + (st.radio_bitrate || 0) + 'k · Vol ' + (st.radio_volume ?? 0) + '%)';
+      $('t-track').textContent = 'Stream Title: ' + (st.radio_title || st.radio_error || '--');
+      $('t-bat').textContent = (st.bat_valid ? st.bat_pct + '%' : '--') + ' · ' + (st.bat_mv || 0) + ' mV' + (st.charging ? ' ⚡' : '');
+      $('t-wifi').textContent = st.wifi ? ((st.ip || 'ON') + ' (' + st.rssi + ' dBm)') : (st.ap ? ('AP ' + st.ap_ssid) : 'Offline');
+      $('t-mem').textContent = (st.dram_kb || 0) + 'K / ' + (st.cpu_mhz || 240) + ' MHz';
+      $('t-health').textContent =
+        'Reset: ' + (st.reset_reason || 'power-on') +
+        ' · Crash Strikes: ' + (st.boot_strikes || 0) +
+        (st.safe_mode ? ' · SAFE MODE ACTIVE' : '') +
+        (st.coredump ? (' · CRASH DUMP: ' + st.coredump_msg) : ' · No flash crash dump');
+      $('btn-erase-core').style.display = st.coredump ? 'inline-block' : 'none';
+    }
+
+    async function refreshTelemetry() {
+      try {
+        if (serialPort) {
+          const st = await sendSerialCmd({ cmd: 'get_status' });
+          updateTelemetryUi(st);
+          const lg = await sendSerialCmd({ cmd: 'get_logs' });
+          if (lg && lg.logs) {
+            $('live-logs').textContent = lg.logs.join('\n') || '(ring log empty)';
+          }
+        } else if (httpBase) {
+          const [st, lg] = await Promise.all([
+            httpFetchJson(httpBase + '/api/status'),
+            httpFetchJson(httpBase + '/api/logs')
+          ]);
+          updateTelemetryUi(st);
+          if (lg && lg.logs) {
+            $('live-logs').textContent = lg.logs.join('\n') || '(ring log empty)';
+          }
+        }
+      } catch (e) {
+        appendLogLine('[hub] refresh error: ' + e.message);
+      }
+    }
+
+    function generateHeaderFile() {
+      const cfg = collectConfigForm();
+      const pass = cfg.clear_pass ? '' : ($('cfg-pass').value || '');
+      const snippet =
+`#pragma once
+
+// Copy into include/watch_config.h before compiling
+#define WATCH_APP_NAME "AMP WATCH"
+#define WATCH_AP_PREFIX "RADIO-SW"
+#define WATCH_DEFAULT_CITY "${cfg.city.replace(/"/g, '\\"')}"
+#define WATCH_WIFI_SSID "${cfg.ssid.replace(/"/g, '\\"')}"
+#define WATCH_WIFI_PASSWORD "${pass.replace(/"/g, '\\"')}"
+#define WATCH_TIMEZONE "${cfg.tz.replace(/"/g, '\\"')}"
+#define WATCH_DEFAULT_VOLUME ${Number.isFinite(cfg.volume) ? cfg.volume : 65}
+#define WATCH_AUTOPLAY_RADIO ${cfg.autoplay ? 'true' : 'false'}
+`;
+      const pre = $('header-preview');
+      pre.textContent = snippet;
+      pre.style.display = 'block';
+    }
+
+    renderStationEditor();
+  </script>
+</body>
+</html>

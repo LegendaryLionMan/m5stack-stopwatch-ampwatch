@@ -1,0 +1,30 @@
+#pragma once
+
+// Copy this file to include/watch_config.h (gitignored) before building.
+// Customize RadioWatch identity and network defaults below.
+#ifndef WATCH_APP_NAME
+#define WATCH_APP_NAME "RADIOWATCH S3"
+#endif
+
+#ifndef WATCH_AP_PREFIX
+#define WATCH_AP_PREFIX "RADIO-SW"
+#endif
+
+#ifndef WATCH_DEFAULT_CITY
+#define WATCH_DEFAULT_CITY "ZURICH"
+#endif
+
+// Personal network fallbacks (NVS overrides these once configured in Web/USB Hub).
+#define WATCH_WIFI_SSID ""
+#define WATCH_WIFI_PASSWORD ""
+
+// POSIX TZ string (Central European daylight saving time shown here).
+#define WATCH_TIMEZONE "CET-1CEST,M3.5.0,M10.5.0/3"
+
+// Default radio speaker volume (0..100%) and boot autoplay flag.
+#ifndef WATCH_DEFAULT_VOLUME
+#define WATCH_DEFAULT_VOLUME 65
+#endif
+#ifndef WATCH_AUTOPLAY_RADIO
+#define WATCH_AUTOPLAY_RADIO false
+#endif
