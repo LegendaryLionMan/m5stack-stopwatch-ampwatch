@@ -1,15 +1,17 @@
-## Change
+## Change and requirement IDs
 
-What changed for the project or owner?
+## Verification evidence
 
-## Requirements and stage
+| Check | Result and evidence |
+|---|---|
+| `python tools/project.py doctor` & `security_audit.py` | |
+| Native QA (`tools/qa_native.ps1`) & visual checks | |
+| ESP32 firmware builds (`m5stack-stopwatch` & `-bench`) | |
+| C152 device and user acceptance | |
 
-Link the affected requirement IDs and record any stage or focus change.
+## Documentation, skill parity, and known gaps
 
-## Verification
-
-Record the revision, target, commands, and outcomes. List any remaining physical acceptance and link the test evidence or bug case.
-
-## Release and compatibility
-
-Note versioning, data or protocol compatibility, and changes to the owner reference when applicable.
+- [ ] The head branch is a work branch and the base is `main`.
+- [ ] `README.md`, `CHANGELOG.md`, stage docs, and `.agents/skills/` ↔ `.github/skills/` are synced.
+- [ ] `python tools/security_audit.py` passed with 0 findings and repo root has zero stray files.
+- [ ] `merge-ready` passed before merging.

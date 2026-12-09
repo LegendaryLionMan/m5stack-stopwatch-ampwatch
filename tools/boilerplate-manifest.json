@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "boilerplate_repo": "LegendaryLionMan/m5stack-stopwatch-template",
+  "managed": [
+    "tools/security_audit.py",
+    "tools/render_branding.py",
+    "tools/release_package.py",
+    ".githooks/**",
+    ".editorconfig",
+    ".gitattributes",
+    ".github/CONTRIBUTING.md",
+    ".github/ISSUE_TEMPLATE/**",
+    ".github/pull_request_template.md",
+    ".github/copilot-instructions.md",
+    "CLAUDE.md",
+    "GEMINI.md",
+    "SECURITY.md",
+    "04. Documentation/STRUCTURE-POLICY.md",
+    "04. Documentation/GIT-WORKFLOW.md",
+    "04. Documentation/BOILERPLATE-UPGRADES.md",
+    "04. Documentation/SKILLS.md",
+    ".agents/skills/**",
+    ".github/skills/**"
+  ],
+  "merge": [
+    "README.md",
+    "AGENTS.md",
+    "platformio.ini",
+    "quick-reference.html",
+    ".gitignore",
+    ".github/workflows/**",
+    "tools/project.py",
+    "04. Documentation/DEVELOPMENT.md",
+    "04. Documentation/USER_MANUAL.md",
+    "05. Go-Live/RELEASE.md"
+  ],
+  "project_owned": [
+    "project-status.json",
+    "CHANGELOG.md",
+    "LICENSE",
+    "tools/branding.json",
+    "tools/qa_native.ps1",
+    "tools/bench_hw.py",
+    "00. Requirements/**",
+    "01. Planning/**",
+    "02. Implementation/**",
+    "03. Testing/**",
+    "04. Documentation/header-banner.png",
+    "src/**",
+    "include/**",
+    "qa_screenshots/**"
+  ]
+}

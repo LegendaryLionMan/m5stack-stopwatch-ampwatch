@@ -1,9 +1,9 @@
 #pragma once
 
 // Copy this file to include/watch_config.h (gitignored) before building.
-// Customize RadioWatch identity and network defaults below.
+// Customize AMP Watch identity and network defaults below.
 #ifndef WATCH_APP_NAME
-#define WATCH_APP_NAME "RADIOWATCH S3"
+#define WATCH_APP_NAME "AMP WATCH"
 #endif
 
 #ifndef WATCH_AP_PREFIX

@@ -1,0 +1,27 @@
+{
+  "eyebrow": "M5STACK STOPWATCH C152 · ESP32-S3R8 · WINAMP BASE-2.91",
+  "title_white": "AMP",
+  "title_gold": "WATCH",
+  "subtitle": "Pure Wi-Fi Web Radio Wearable",
+  "description": "46+46 Bass/Treble bezel bars, 1/3 s bitmap marquee, 256 KiB OPI PSRAM dual-task streaming, 4-preset EQ, and zero-CDN USB/SoftAP control.",
+  "pills": [
+    {
+      "label": "468×468 AMOLED",
+      "tone": "sky"
+    },
+    {
+      "label": "MP3 / AAC · ESP32-S3",
+      "tone": "teal"
+    },
+    {
+      "label": "256 KiB PSRAM Ring",
+      "tone": "mint"
+    },
+    {
+      "label": "v1.1.0 · MIT",
+      "tone": "gold"
+    }
+  ],
+  "version": "1.1.0",
+  "dial_image": "qa_screenshots/01_amp_live.png"
+}

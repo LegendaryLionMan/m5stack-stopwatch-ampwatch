@@ -1,6 +1,6 @@
-# AI Agent Guide — AMP Watch (`m5stack-stopwatch-radiowatch`)
+# AI Agent Guide — AMP Watch (`m5stack-stopwatch-ampwatch`)
 
-Built from the `m5stack-stopwatch-casio` hardware starter template for the **M5Stack StopWatch (`ESP32-S3R8`)** as a Pure-Radio **Winamp `base-2.91.wsz`** wearable player (`FaceMode::{Radio, Presets, System}`, `#000000` backscreen, 46-brick Left Bass / Right Treble bezel visualizer with silver peak caps, `333 ms` stepped bitmap marquee, no clock/date/alarm UI). Keep display bring-up, USB serial debugging, battery sleep, NVS storage, speaker channel isolation, and visual QA (`qa_screenshots/01_amp_*.png`) intact.
+Built from the `m5stack-stopwatch-casio` hardware starter and aligned to `m5stack-stopwatch-template` for the **M5Stack StopWatch (`ESP32-S3R8`)** as a Pure-Radio **Winamp `base-2.91.wsz`** wearable player (`FaceMode::{Radio, Presets, System}`, `#000000` backscreen, 46-brick Left Bass / Right Treble bezel visualizer with silver peak caps, `333 ms` stepped bitmap marquee, no clock/date/alarm UI). Keep display bring-up, USB serial debugging, battery sleep, NVS storage, speaker channel isolation, and visual QA (`qa_screenshots/01_amp_*.png`) intact.
 
 ## 1. Non-Negotiable Hardware Invariants
 

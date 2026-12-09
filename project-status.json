@@ -1,11 +1,26 @@
 {
   "name": "AMP Watch",
   "kind": "project",
-  "stage": "03",
-  "focus": "Verify fallback audio buffering and live streaming on a C152, plus real USB, SoftAP, and battery transitions.",
-  "template_revision": "10b3d2389829b0e2681ac37a5b864d1e43fa57af",
+  "stage": "05",
+  "focus": "Ready for v1.1.0 release distribution, CI verification, and subjective wrist playback validation.",
+  "template_revision": "74df2e89407c33fb1d038782f186cfbedc746342",
+  "boilerplate": {
+    "repo": "LegendaryLionMan/m5stack-stopwatch-template",
+    "version": "1.1.0",
+    "revision": "74df2e89407c33fb1d038782f186cfbedc746342",
+    "synced_at": "2026-12-09"
+  },
   "quick_reference": "quick-reference.html",
   "verification": [
+    {
+      "name": "Security audit and layout doctor",
+      "scope": "host",
+      "command": [
+        "python",
+        "tools/project.py",
+        "doctor"
+      ]
+    },
     {
       "name": "Native tests and visual QA",
       "scope": "host",

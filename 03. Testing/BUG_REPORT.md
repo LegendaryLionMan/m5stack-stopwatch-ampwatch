@@ -78,7 +78,7 @@ Replace the example with the case ID and use its lowercase form in the link.
 
 ### AMP-BUG-001
 
-**Baseline.** In `a8a218d`, the engine allocated 24 KiB in the fallback branch and passed a 256 KiB capacity to the stream library. A startup target of 48 KiB also exceeded the fallback's capacity. This is finding 1 in the [original audit](../BUG_AUDIT.md).
+**Baseline.** In `a8a218d`, the engine allocated 24 KiB in the fallback branch and passed a 256 KiB capacity to the stream library. A startup target of 48 KiB also exceeded the fallback's capacity. This is finding 1 in the [original audit](BUG_AUDIT.md).
 
 **Fix and retest.** Closed 2026-12-09. Added bench-only build overrides (`STOPWATCH_BENCH_FORCE_BUF_MODE=1` and `=2` under `STOPWATCH_BENCH`) and exported `radio_stream_buffer_kb()` + `"radio: no stream buffer (BUF MEM)"` logging in [device_radio.cpp](../src/hw/device_radio.cpp). Verified on physical C152 (`COM3`):
 - Forced `24 KiB` fallback (`MODE=1`): `radio_buf_kb=24`, `boot_strikes=0`, `buf_fill_max=24576` (`buf%=100` scaled accurately against `24 KiB` on Station 0 `Radio Paradise` and Station 3 `France Musique`, `playraw_drops=0`, Station 3 `rebuffer_count=0`, clean `STOP`).
@@ -86,7 +86,7 @@ Replace the example with the case ID and use its lowercase form in the link.
 
 ### AMP-BUG-002
 
-Findings 2 through 10 remain in the [original audit](../BUG_AUDIT.md) with source and reproduction detail. Several affect separate settings and audio state paths. Confirm or close each separately before using that area's behavior in the release notes.
+Findings 2 through 10 remain in the [original audit](BUG_AUDIT.md) with source and reproduction detail. Several affect separate settings and audio state paths. Confirm or close each separately before using that area's behavior in the release notes.
 
 **Updated 2026-12-09 (Closed).** Fixed findings 2–10 across firmware, UI, and setup surfaces:
 - `#2`: Fixed in [main_esp32.cpp](../src/main_esp32.cpp) (`stop_station_radio()` preserves `s_force_wifi_sync_now`; `ApplyConfig`/`ResetConfig` immediately apply credential/timezone changes).

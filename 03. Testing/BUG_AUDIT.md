@@ -1,4 +1,4 @@
-# Bug Audit — AMP Watch (`m5stack-stopwatch-radiowatch`)
+# Bug Audit — AMP Watch (`m5stack-stopwatch-ampwatch`)
 
 **Project:** AMP Watch — Pure Wi‑Fi Web Radio firmware for the M5Stack StopWatch (`ESP32-S3R8`, 468×468 AMOLED)
 **Stack:** PlatformIO · Arduino framework · `espressif32 @ 6.12.0` · LVGL 9.2 · ArduinoJson 7 · `m5stack/M5Unified` · `earlephilhower/ESP8266Audio ^1.9.9`
