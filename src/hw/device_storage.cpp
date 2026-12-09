@@ -6,6 +6,9 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <memory>
+#include <new>
+
 #include "watch_config.h"
 
 #ifndef WATCH_DEFAULT_CITY
@@ -160,26 +163,14 @@ bool load_watch_config(WatchConfig* out) {
   if (prefs.isKey("city")) copy_trimmed(out->city, sizeof(out->city), prefs.getString("city"));
   if (prefs.isKey("tz")) copy_trimmed(out->timezone, sizeof(out->timezone), prefs.getString("tz"));
 
-  char default_ssid[sizeof(out->wifi_ssid)] = {};
-  snprintf(default_ssid, sizeof(default_ssid), "%s", out->wifi_ssid);
   if (prefs.isKey("ssid")) {
-    char saved_ssid[sizeof(out->wifi_ssid)] = {};
-    copy_trimmed(saved_ssid, sizeof(saved_ssid), prefs.getString("ssid"));
-    if (saved_ssid[0] != '\0') {
-      snprintf(out->wifi_ssid, sizeof(out->wifi_ssid), "%s", saved_ssid);
-      if (strcmp(default_ssid, out->wifi_ssid) != 0) {
-        out->wifi_password[0] = '\0';
-      }
-    }
+    copy_trimmed(out->wifi_ssid, sizeof(out->wifi_ssid), prefs.getString("ssid"));
   }
   if (out->wifi_ssid[0] == '\0') {
     out->wifi_password[0] = '\0';
-  } else if (strcmp(default_ssid, out->wifi_ssid) != 0 ||
-             (prefs.isKey("pass") && prefs.getString("pass").length() > 0U)) {
-    if (prefs.isKey("pass")) {
-      copy_trimmed(out->wifi_password, sizeof(out->wifi_password),
-                   prefs.getString("pass"));
-    }
+  } else if (prefs.isKey("pass")) {
+    copy_trimmed(out->wifi_password, sizeof(out->wifi_password),
+                 prefs.getString("pass"));
   }
 
   out->haptic_enabled = prefs.getBool("haptic", out->haptic_enabled);
@@ -206,29 +197,32 @@ bool load_watch_config(WatchConfig* out) {
 
   const uint8_t stored_cnt = prefs.getUChar("st_cnt", 0);
   if (stored_cnt >= 1U && stored_cnt <= kMaxStations) {
-    RadioStation loaded[kMaxStations];
-    uint8_t valid_cnt = 0;
-    for (uint8_t i = 0; i < stored_cnt; ++i) {
-      char k_name[12];
-      char k_url[12];
-      snprintf(k_name, sizeof(k_name), "st%u_n", static_cast<unsigned>(i));
-      snprintf(k_url, sizeof(k_url), "st%u_u", static_cast<unsigned>(i));
-      if (!prefs.isKey(k_name) || !prefs.isKey(k_url)) continue;
-      char raw_name[kStationNameBytes] = {};
-      char raw_url[kStationUrlBytes] = {};
-      copy_trimmed(raw_name, sizeof(raw_name), prefs.getString(k_name));
-      copy_trimmed(raw_url, sizeof(raw_url), prefs.getString(k_url));
-      sanitize_station_name(raw_name, loaded[valid_cnt].name,
-                            sizeof(loaded[valid_cnt].name));
-      if (loaded[valid_cnt].name[0] != '\0' && is_valid_stream_url(raw_url)) {
-        snprintf(loaded[valid_cnt].url, sizeof(loaded[valid_cnt].url), "%s", raw_url);
-        ++valid_cnt;
+    std::unique_ptr<RadioStation[]> loaded(
+        new (std::nothrow) RadioStation[kMaxStations]);
+    if (loaded) {
+      uint8_t valid_cnt = 0;
+      for (uint8_t i = 0; i < stored_cnt; ++i) {
+        char k_name[12];
+        char k_url[12];
+        snprintf(k_name, sizeof(k_name), "st%u_n", static_cast<unsigned>(i));
+        snprintf(k_url, sizeof(k_url), "st%u_u", static_cast<unsigned>(i));
+        if (!prefs.isKey(k_name) || !prefs.isKey(k_url)) continue;
+        char raw_name[kStationNameBytes] = {};
+        char raw_url[kStationUrlBytes] = {};
+        copy_trimmed(raw_name, sizeof(raw_name), prefs.getString(k_name));
+        copy_trimmed(raw_url, sizeof(raw_url), prefs.getString(k_url));
+        sanitize_station_name(raw_name, loaded[valid_cnt].name,
+                              sizeof(loaded[valid_cnt].name));
+        if (loaded[valid_cnt].name[0] != '\0' && is_valid_stream_url(raw_url)) {
+          snprintf(loaded[valid_cnt].url, sizeof(loaded[valid_cnt].url), "%s", raw_url);
+          ++valid_cnt;
+        }
       }
-    }
-    if (valid_cnt > 0U) {
-      out->station_count = valid_cnt;
-      for (size_t i = 0; i < kMaxStations; ++i) {
-        out->stations[i] = (i < valid_cnt) ? loaded[i] : RadioStation{};
+      if (valid_cnt > 0U) {
+        out->station_count = valid_cnt;
+        for (size_t i = 0; i < kMaxStations; ++i) {
+          out->stations[i] = (i < valid_cnt) ? loaded[i] : RadioStation{};
+        }
       }
     }
   }

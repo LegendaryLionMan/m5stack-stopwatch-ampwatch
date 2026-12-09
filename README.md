@@ -104,7 +104,7 @@ pio device monitor -p COM3 -b 115200
 | :--- | :--- | :--- |
 | **Agent Guide** | [`AGENTS.md`](AGENTS.md) | Hardware invariants (`M5IOE1`, `qio_opi`, USB sleep guard, speaker channel isolation) |
 | **Pure Model** | [`src/watch/watch_state.h`](src/watch/watch_state.h), [`watch_state.cpp`](src/watch/watch_state.cpp) | Station validation, ICY `StreamTitle` parser, codec detection, `RadioEqMode` profiles, sleep timer, JSON &amp; `LogRing` |
-| **Core-0 Web Radio** | [`src/hw/device_radio.h`](src/hw/device_radio.h), [`device_radio.cpp`](src/hw/device_radio.cpp) | Non-blocking HTTP/HTTPS `RadioHttpSource::readNonBlock`, `256 KiB` PSRAM `AudioFileSourceBuffer`, `WiFi.setSleep(false)`, MP3/AAC decoding, fixed-point 4-profile EQ, PCM Bass/Treble visualizer telemetry, `AudioOutputM5Speaker` (`4×1024`, Ch 0) |
+| **Core-0 Web Radio** | [`src/hw/device_radio.h`](src/hw/device_radio.h), [`device_radio.cpp`](src/hw/device_radio.cpp) | Dedicated Core-0 `radio_net` (`prio=1`) HTTP/1.0 + chunked/ICY producer feeding lock-free `256 KiB` OPI PSRAM `PsramStreamRing` (with `24 KiB` fallback), `radio_dec` (`prio=2`) MP3/AAC decoder, `esp_wifi_set_ps(WIFI_PS_NONE)`, 3-try reconnect, fixed-point EQ, Bass/Treble telemetry, `AudioOutputM5Speaker` (`4×1024`, Ch 0) |
 | **Watch Face UI** | [`src/ui/watch_face.h`](src/ui/watch_face.h), [`watch_face.cpp`](src/ui/watch_face.cpp) | PSRAM-backed `468×468` LVGL 9 AMP Watch dial, `46+46` Bass/Treble bezel bricks, `5×7` bitmap `333 ms` marquee, curved Winamp playlist, thick `V-`/`V+` slider, `KEYS` hardware volume pill |
 | **Display &amp; Touch** | [`src/hw/device_display.h`](src/hw/device_display.h), [`device_display.cpp`](src/hw/device_display.cpp) | `M5IOE1` power rails (`gpio4/5/8`), `CO5300` AMOLED QSPI flush, PSRAM LVGL buffers |
 | **Audio, Haptics, IMU** | [`src/hw/device_feedback.h`](src/hw/device_feedback.h), [`device_feedback.cpp`](src/hw/device_feedback.cpp) | Channel-isolated UI tones (Ch 1), `24×256` I2S DMA `M5.Speaker`, volume control for Radio (Ch 0), vibration PWM, `BMI270` IMU |
@@ -120,7 +120,7 @@ pio device monitor -p COM3 -b 115200
 - **Verified locally (host, flash &amp; live serial benchmark):**
   - Native unit tests (`12/12`) &amp; deterministic `468×468` SDL2 visual QA (`01_amp_live.png`–`06_amp_offline.png`) via `tools\qa_native.ps1`.
   - Clean ESP32-S3 production (`m5stack-stopwatch`) &amp; bench (`m5stack-stopwatch-bench`) builds and flash uploads on `COM3` (`Hash of data verified.`).
-  - Live `COM3` 3-phase hardware audio benchmark (`RADIO PARADISE MP3 128k` across active dial, `aod=on` after `25 s`, and frozen UI): **`spk_underruns = 0`**, **`playraw_drops = 0`**, **`pcm_rate_ratio = 1.000`** across `1,972` consecutive flushes (`buf = 61–62%`, `160–167 KiB` ahead in PSRAM).
+  - Live `COM3` multi-station C152 hardware audio suite (`m5stack-stopwatch-bench`): verified all 8 default stations (`0..7`), 60 s AOD endurance runs (`France Musique` `30–31%`, `BBC World Svc` `24–30%`), `AMP-BUG-004` stack safety (`hwm_before=3360, hwm_after=3360`), `AMP-BUG-006` portal handoff (`portal_on` → `radio_st=STOP, ap=True`), and post-portal `ps=0` recovery with **`spk_underruns = 0`**, **`playraw_drops = 0`**, **`rebuffer_count = 0`**, and **`pcm_rate_ratio = 0.999–1.001`**.
 - **Pending physical user confirmation:**
   - Subjective stutter-free speaker listening check (`ES8311` + `AW8737A`), thick `V-`/`V+` slider &amp; 6s `[A]/[B]` volume keys feel on the wrist, and unplugged battery light sleep.
 

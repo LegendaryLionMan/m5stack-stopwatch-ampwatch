@@ -33,6 +33,9 @@ void radio_request_play(uint8_t station_idx, const char* name, const char* url);
 // Request clean stop of active playback (thread-safe, non-blocking).
 void radio_request_stop();
 
+// Request stop and block up to timeout_ms until Core-0 radio tasks finish teardown.
+bool radio_wait_stopped(uint32_t timeout_ms);
+
 // Apply 4-preset live tone EQ profile (thread-safe, non-blocking).
 void radio_set_eq_mode(RadioEqMode mode);
 
@@ -44,6 +47,9 @@ bool radio_wants_wifi();
 
 // True while audio is streaming/decoding (prevents CPU 80MHz drop & light sleep).
 bool radio_is_active();
+
+// Active stream ring capacity in KiB (256 PSRAM, 24 internal fallback, or 0).
+uint16_t radio_stream_buffer_kb();
 
 }  // namespace hw
 }  // namespace watch

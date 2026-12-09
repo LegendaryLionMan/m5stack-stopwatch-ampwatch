@@ -15,16 +15,16 @@ Built from the `m5stack-stopwatch-casio` hardware starter template for the **M5S
    - Keep Web Radio PCM exclusively on virtual channel `0` (`kRadioSpeakerChannel`) and UI chirps/chimes/alarms on virtual channel `1` (`kUiToneChannel`).
    - **NEVER** call global `M5.Speaker.stop()` while Web Radio is active—stop only `M5.Speaker.stop(kUiToneChannel)` so queued Channel 0 buffers never drop without firing their release callbacks.
 4. **Core-0 Web Radio & Wi-Fi Coordination ([`src/hw/device_radio.cpp`](src/hw/device_radio.cpp), [`src/main_esp32.cpp`](src/main_esp32.cpp))**:
-   - Pin `radio_dec` (`stack = 10240`, `core = 0`) and `M5.Speaker` task (`core = 0`, `prio = 3`) away from Core 1 (`loop()` + LVGL + buttons).
-   - Keep the 256 KiB `AudioFileSourceBuffer` (`readNonBlock()` non-stalling) and MP3 codec preallocation in OPI PSRAM, plus `WiFi.setSleep(false)` during active streaming and `24×256` `M5.Speaker` DMA buffers.
+   - Pin `radio_net` (`stack = 10240`, `core = 0`, `prio = 1`), `radio_dec` (`stack = 10240`, `core = 0`, `prio = 2`), and `M5.Speaker` task (`core = 0`, `prio = 3`) away from Core 1 (`loop()` + LVGL + buttons).
+   - Keep the lock-free `256 KiB` `PsramStreamRing` (`24 KiB` fallback) and MP3 codec preallocation in OPI PSRAM, HTTP/1.0-first + streaming chunked decoder + persistent ICY state machine, explicit `esp_wifi_set_ps(WIFI_PS_NONE)` during active streaming/post-portal recovery, and `24×256` `M5.Speaker` DMA buffers.
    - Keep Wi-Fi connected while `radio_wants_wifi()` is true; return to the 5-minute SNTP burst + `WIFI_OFF` duty cycle once radio stops.
    - Suppress CPU `80 MHz` downclock and `esp_light_sleep_start()` while `radio_is_active()`, while still allowing `#000000` AMOLED AOD after `aod_timeout_s`.
 5. **USB-Safe Battery Light Sleep ([`src/hw/device_power.cpp`](src/hw/device_power.cpp))**:
    - **NEVER** call `esp_light_sleep_start()` while USB VBUS is present (`vbus_mv >= 4000`).
    - Use `gpio_wakeup_enable(GPIO_NUM_1/2, GPIO_INTR_LOW_LEVEL)` + `esp_sleep_enable_gpio_wakeup()` on battery only when radio is stopped.
 6. **SoftAP Captive Portal & Serial Safety ([`src/hw/device_portal.cpp`](src/hw/device_portal.cpp))**:
-   - **NEVER** call `WiFi.scanNetworks()` while SoftAP is running. Stop active radio playback cleanly before starting SoftAP/scan.
-   - Size `Serial.setRxBufferSize(4096)` / `Serial.setTxBufferSize(4096)` before `Serial.begin(115200)` and keep static JSON buffers (`4608 B`) off the loop stack.
+   - **NEVER** call `WiFi.scanNetworks()` while SoftAP is running. Await `radio_wait_stopped()` before starting SoftAP/scan, and re-assert `esp_wifi_set_ps(WIFI_PS_NONE)` on portal close if STA remains enabled.
+   - Size `Serial.setRxBufferSize(6144)` / `Serial.setTxBufferSize(6144)` before `Serial.begin(115200)` and keep large `WatchConfig`/`RadioStation` buffers and `4608 B` JSON buffers off the 8 KiB Core-1 loop stack.
    - Keep `include/watch_config.h` gitignored and mask `wifi_password` via `wifi_set: true/false`.
 
 ## 2. Verification Loop

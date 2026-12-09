@@ -3,6 +3,7 @@
 #include <WiFi.h>
 #include <esp_sntp.h>
 #include <esp_system.h>
+#include <esp_wifi.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -45,6 +46,7 @@ enum class WifiSyncState : uint8_t {
 
 watch::State s_state;
 watch::WatchConfig s_config;
+watch::WatchConfig s_cfg_scratch;
 watch::hw::BootHealth s_boot_health;
 watch::RadioSleepTimer s_sleep_timer;
 
@@ -254,21 +256,21 @@ void start_station(uint8_t idx, uint32_t now, bool save_nvs) {
     s_browse_station = idx;
     if (s_config.active_station != idx) {
         if (save_nvs) {
-            watch::WatchConfig next = s_config;
-            next.active_station = idx;
-            commit_watch_config(next);
+            s_cfg_scratch = s_config;
+            s_cfg_scratch.active_station = idx;
+            commit_watch_config(s_cfg_scratch);
         } else {
             s_config.active_station = idx;
         }
     }
     sync_config_into_state();
     mark_user_activity(now);
+    watch::hw::radio_request_play(
+        idx, s_config.stations[idx].name, s_config.stations[idx].url);
     if (s_config.wifi_ssid[0] != '\0' && WiFi.status() != WL_CONNECTED &&
         s_wifi_sync == WifiSyncState::Off) {
         start_wifi_sync(now);
     }
-    watch::hw::radio_request_play(
-        idx, s_config.stations[idx].name, s_config.stations[idx].url);
     watch::log_push_fmt("Tune #%u %s", static_cast<unsigned>(idx + 1U),
                         s_config.stations[idx].name);
 }
@@ -314,15 +316,16 @@ void set_volume_debounced(uint8_t new_vol, uint32_t now) {
 }
 
 void adjust_volume(int delta, bool wrap_by_10) {
-    watch::WatchConfig next = s_config;
+    s_cfg_scratch = s_config;
     if (wrap_by_10) {
-        int stepped = ((static_cast<int>(next.volume) / 10) + 1) * 10;
+        int stepped = ((static_cast<int>(s_cfg_scratch.volume) / 10) + 1) * 10;
         if (stepped > 100) stepped = 0;
-        next.volume = watch::clamp_volume_pct(stepped);
+        s_cfg_scratch.volume = watch::clamp_volume_pct(stepped);
     } else {
-        next.volume = watch::clamp_volume_pct(static_cast<int>(next.volume) + delta);
+        s_cfg_scratch.volume =
+            watch::clamp_volume_pct(static_cast<int>(s_cfg_scratch.volume) + delta);
     }
-    commit_watch_config(next);
+    commit_watch_config(s_cfg_scratch);
     watch::hw::set_radio_volume_pct(s_config.volume);
     sync_config_into_state();
 }
@@ -333,7 +336,7 @@ void trigger_lcd_test(uint32_t now_ms) {
     s_state.lcd_test_active = true;
     s_lcd_test_until_ms = now_ms + kLcdTestMs;
     watch::hw::play_station_chirp();
-    watch::log_push("RAdIo LCD test");
+    watch::log_push("RADIO LCD test");
     sync_runtime_models_into_state();
     watch::ui::set_state(s_state);
 }
@@ -370,6 +373,14 @@ void set_wifi_sync_state(WifiSyncState next) {
                      static_cast<uint8_t>(next), __ATOMIC_RELAXED);
 }
 
+void force_wifi_ps(bool enable_sleep) {
+    WiFi.setSleep(enable_sleep);
+    if ((WiFi.getMode() & WIFI_MODE_STA) != 0) {
+        esp_wifi_set_ps(enable_sleep ? WIFI_PS_MIN_MODEM : WIFI_PS_NONE);
+    }
+    s_wifi_nosleep_active = !enable_sleep;
+}
+
 void stop_station_radio() {
     if (sntp_enabled()) {
         sntp_stop();
@@ -381,7 +392,7 @@ void stop_station_radio() {
     set_wifi_sync_state(WifiSyncState::Off);
     s_ntp_requested = false;
     s_sntp_packet_received = false;
-    s_force_wifi_sync_now = false;
+    s_wifi_nosleep_active = false;
     s_state.wifi_connected = false;
     s_state.wifi_rssi = 0;
 }
@@ -414,9 +425,9 @@ void start_wifi_sync(uint32_t now) {
     s_sntp_packet_received = false;
     s_rtc_synced = false;
     WiFi.mode(watch::hw::portal_softap_active() ? WIFI_AP_STA : WIFI_STA);
-    WiFi.setSleep(false);  // Disable DTIM modem sleep while linking/streaming.
-    s_wifi_nosleep_active = true;
+    force_wifi_ps(false);  // Disable DTIM modem sleep while linking/streaming.
     WiFi.begin(s_config.wifi_ssid, s_config.wifi_password);
+    esp_wifi_set_ps(WIFI_PS_NONE);
     Serial.printf("[wifi] connecting to '%s'...\n", s_config.wifi_ssid);
     watch::log_push("WiFi connecting");
 }
@@ -453,13 +464,23 @@ void update_network(uint32_t now) {
             s_last_rssi_ms = now;
             s_state.wifi_rssi = static_cast<int8_t>(WiFi.RSSI());
         }
-        if (radio_needs_wifi != s_wifi_nosleep_active) {
-            WiFi.setSleep(!radio_needs_wifi);
-            s_wifi_nosleep_active = radio_needs_wifi;
+        const bool need_nosleep =
+            radio_needs_wifi || watch::hw::radio_is_active() || watch::hw::portal_is_active();
+        if (need_nosleep != s_wifi_nosleep_active) {
+            force_wifi_ps(!need_nosleep);
+        } else if (need_nosleep) {
+            wifi_ps_type_t cur_ps = WIFI_PS_NONE;
+            if ((WiFi.getMode() & WIFI_MODE_STA) != 0 &&
+                esp_wifi_get_ps(&cur_ps) == ESP_OK && cur_ps != WIFI_PS_NONE) {
+                esp_wifi_set_ps(WIFI_PS_NONE);
+            }
         }
         if (s_wifi_sync == WifiSyncState::Connecting) {
             set_wifi_sync_state(WifiSyncState::Syncing);
             s_wifi_state_since_ms = now;
+            if (need_nosleep) {
+                esp_wifi_set_ps(WIFI_PS_NONE);
+            }
         }
         if (!s_ntp_requested) {
             sntp_set_time_sync_notification_cb(on_sntp_time_synced);
@@ -583,9 +604,9 @@ bool read_clock(watch::State * state) {
 }
 
 void cycle_eq_profile() {
-    watch::WatchConfig next = s_config;
-    next.eq_mode = watch::next_eq_mode(next.eq_mode);
-    commit_watch_config(next);
+    s_cfg_scratch = s_config;
+    s_cfg_scratch.eq_mode = watch::next_eq_mode(s_cfg_scratch.eq_mode);
+    commit_watch_config(s_cfg_scratch);
     watch::hw::radio_set_eq_mode(s_config.eq_mode);
     sync_config_into_state();
     watch::log_push_fmt("EQ: %s", watch::radio_eq_label(s_config.eq_mode));
@@ -812,9 +833,9 @@ void handle_buttons(uint32_t now) {
         if (b_hold) {
             s_btnb_consumed_on_press = true;
             if (s_state.sys_subpage == 0U) {
-                watch::WatchConfig next = s_config;
-                next.speaker_enabled = !next.speaker_enabled;
-                if (commit_watch_config(next)) {
+                s_cfg_scratch = s_config;
+                s_cfg_scratch.speaker_enabled = !s_cfg_scratch.speaker_enabled;
+                if (commit_watch_config(s_cfg_scratch)) {
                     sync_feedback_config();
                     watch::log_push(s_config.speaker_enabled ? "Chirps ON" : "Chirps MUTED");
                 }
@@ -830,7 +851,8 @@ void handle_buttons(uint32_t now) {
                     reconcile_wifi_after_portal_close(now);
                 } else {
                     if (watch::hw::radio_is_active()) {
-                        stop_radio_playback();
+                        watch::hw::radio_wait_stopped(1500);
+                        watch::log_push("Radio stopped");
                     }
                     watch::hw::start_portal(true);
                 }
@@ -856,39 +878,69 @@ void apply_portal_events(const watch::hw::PortalEvents& ev, uint32_t now) {
     for (uint8_t i = 0; i < ev.action_count; ++i) {
         const auto act = ev.actions[i];
         switch (act) {
-        case watch::hw::PortalAction::ResetConfig:
+        case watch::hw::PortalAction::ResetConfig: {
             apply_timezone(s_config.timezone);
             read_clock(&s_state);
             s_browse_station = s_config.active_station;
             sync_config_into_state();
             sync_feedback_config();
             if (s_config.wifi_ssid[0] == '\0') {
-                stop_radio_playback();
+                watch::hw::radio_wait_stopped(1500);
                 stop_station_radio();
             } else {
+                const bool was_playing = watch::hw::radio_is_active();
+                if (was_playing) {
+                    watch::hw::radio_wait_stopped(1500);
+                }
+                if (s_wifi_sync != WifiSyncState::Off) {
+                    stop_station_radio();
+                }
                 s_force_wifi_sync_now = true;
+                start_wifi_sync(now);
+                if (was_playing) {
+                    start_station(s_config.active_station, now, false);
+                }
             }
             watch::log_push("Config reset NVS");
             refresh = true;
             break;
-        case watch::hw::PortalAction::ApplyConfig:
+        }
+        case watch::hw::PortalAction::ApplyConfig: {
             apply_timezone(s_config.timezone);
             read_clock(&s_state);
             sync_config_into_state();
             if (ev.feedback_changed) {
                 sync_feedback_config();
             }
+            bool station_restarted = false;
             if (ev.ssid_cleared || s_config.wifi_ssid[0] == '\0') {
-                stop_radio_playback();
+                watch::hw::radio_wait_stopped(1500);
                 stop_station_radio();
             } else if (ev.network_changed) {
-                s_force_wifi_sync_now = true;
+                const bool was_playing = watch::hw::radio_is_active();
+                if (s_wifi_sync != WifiSyncState::Off) {
+                    if (was_playing) {
+                        watch::hw::radio_wait_stopped(1500);
+                    }
+                    stop_station_radio();
+                    s_force_wifi_sync_now = true;
+                    start_wifi_sync(now);
+                    if (was_playing) {
+                        start_station(s_config.active_station, now, false);
+                        station_restarted = true;
+                    }
+                } else {
+                    s_force_wifi_sync_now = true;
+                    start_wifi_sync(now);
+                }
             }
-            if (ev.station_changed && watch::hw::radio_is_active()) {
+            if (ev.station_changed && !station_restarted &&
+                watch::hw::radio_is_active()) {
                 start_station(s_config.active_station, now, false);
             }
             refresh = true;
             break;
+        }
         case watch::hw::PortalAction::EraseCoredump:
             s_state.coredump_present = false;
             s_boot_health.coredump_present = false;
@@ -898,7 +950,8 @@ void apply_portal_events(const watch::hw::PortalEvents& ev, uint32_t now) {
             break;
         case watch::hw::PortalAction::PortalOn:
             if (watch::hw::radio_is_active()) {
-                stop_radio_playback();
+                watch::hw::radio_wait_stopped(1500);
+                watch::log_push("Radio stopped");
             }
             watch::hw::start_portal(true);
             refresh = true;
@@ -1026,7 +1079,10 @@ void maybe_sleep_on_battery(uint32_t now) {
         s_state.aod_active ? 28U : s_base_brightness;
     const auto wake =
         watch::hw::enter_battery_light_sleep(restore_brightness, wake_s);
-    if (wake == watch::hw::WakeCause::None) return;
+    if (wake == watch::hw::WakeCause::None) {
+        s_sleep_retry_after_ms = now + 5000U;
+        return;
+    }
 
     const uint32_t wake_ms = millis();
     s_last_loop_ms = wake_ms;
@@ -1063,8 +1119,8 @@ void maybe_sleep_on_battery(uint32_t now) {
 }  // namespace
 
 void setup() {
-    Serial.setRxBufferSize(4096);
-    Serial.setTxBufferSize(4096);
+    Serial.setRxBufferSize(6144);
+    Serial.setTxBufferSize(6144);
     Serial.begin(115200);
     s_boot_ms = millis();
     const esp_reset_reason_t reset_reason = esp_reset_reason();
@@ -1276,8 +1332,15 @@ void loop() {
     const uint32_t post_now = millis();
     if (post_now - s_last_diagnostic_ms >= kDiagnosticIntervalMs) {
         s_last_diagnostic_ms = post_now;
+        int ps_mode = -1;
+        if ((WiFi.getMode() & WIFI_MODE_STA) != 0) {
+            wifi_ps_type_t cur_ps = WIFI_PS_NONE;
+            if (esp_wifi_get_ps(&cur_ps) == ESP_OK) {
+                ps_mode = static_cast<int>(cur_ps);
+            }
+        }
         Serial.printf(
-            "[radio] up=%lu dram=%uK psram=%uK hwm=%u cpu=%u bat=%u%%(%umV%s) vbus=%umV wifi=%s st=%s aod=%s\n",
+            "[radio] up=%lu dram=%uK psram=%uK hwm=%u cpu=%u bat=%u%%(%umV%s) vbus=%umV wifi=%s ps=%d st=%s aod=%s\n",
             static_cast<unsigned long>(post_now),
             static_cast<unsigned>(s_state.free_dram_kb),
             static_cast<unsigned>(s_state.free_psram_kb),
@@ -1288,6 +1351,7 @@ void loop() {
             s_state.battery_charging ? "+" : "",
             static_cast<unsigned>(s_state.vbus_mv),
             s_state.wifi_connected ? "on" : "sleep",
+            ps_mode,
             watch::radio_status_label(s_state.radio_status),
             s_state.aod_active ? "on" : "off");
     }

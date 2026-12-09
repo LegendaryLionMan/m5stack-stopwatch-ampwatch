@@ -6,12 +6,16 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <memory>
+#include <new>
+
 #ifdef ARDUINO
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #endif
 
 #include <ArduinoJson.h>
+#include "watch/watch_json.h"
 
 namespace watch {
 namespace {
@@ -968,13 +972,18 @@ bool parse_watch_config_json(const char * json, size_t length, WatchConfig * con
         return false;
     }
     JsonDocument doc;
-    if (deserializeJson(doc, json, length) || !doc.is<JsonObject>()) {
+    if (!deserialize_json_object_exact(json, length, &doc)) {
         set_error(error_out, error_out_size, "invalid_json");
         return false;
     }
 
     JsonObjectConst obj = doc.as<JsonObjectConst>();
-    WatchConfig candidate = *config;
+    std::unique_ptr<WatchConfig> candidate_ptr(new (std::nothrow) WatchConfig(*config));
+    if (!candidate_ptr) {
+        set_error(error_out, error_out_size, "no_mem");
+        return false;
+    }
+    WatchConfig & candidate = *candidate_ptr;
 
     if (obj.containsKey("city")) {
         if (!obj["city"].is<const char *>()) {
@@ -1158,7 +1167,12 @@ bool parse_watch_config_json(const char * json, size_t length, WatchConfig * con
             set_error(error_out, error_out_size, "invalid_station_count");
             return false;
         }
-        RadioStation parsed_list[kMaxStations];
+        std::unique_ptr<RadioStation[]> parsed_list(
+            new (std::nothrow) RadioStation[kMaxStations]);
+        if (!parsed_list) {
+            set_error(error_out, error_out_size, "no_mem");
+            return false;
+        }
         uint8_t idx = 0;
         for (JsonVariantConst item : arr) {
             if (!item.is<JsonObjectConst>()) {
@@ -1262,7 +1276,7 @@ uint16_t alarm_minutes_until(uint8_t now_hour, uint8_t now_minute,
                                uint8_t alarm_hour, uint8_t alarm_minute) {
     const uint16_t now_total = static_cast<uint16_t>((now_hour % 24U) * 60U + (now_minute % 60U));
     const uint16_t alm_total = static_cast<uint16_t>((alarm_hour % 24U) * 60U + (alarm_minute % 60U));
-    if (alm_total > now_total) {
+    if (alm_total >= now_total) {
         return static_cast<uint16_t>(alm_total - now_total);
     }
     return static_cast<uint16_t>(1440U - now_total + alm_total);

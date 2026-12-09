@@ -7,10 +7,16 @@
 #include <WebServer.h>
 #include <WiFi.h>
 #include <esp_random.h>
+#include <esp_wifi.h>
 #include <stdio.h>
 #include <string.h>
 
+#include <memory>
+#include <new>
+
+#include "hw/device_radio.h"
 #include "hw/device_storage.h"
+#include "watch/watch_json.h"
 #include "watch_config.h"
 
 #ifndef WATCH_AP_PREFIX
@@ -47,6 +53,7 @@ size_t s_scan_count = 0;
 char s_serial_buf[kSerialLineCap] = {};
 size_t s_serial_len = 0;
 bool s_serial_overflow = false;
+bool s_serial_overflow_is_json = false;
 char s_cfg_json_buf[kCfgJsonBufCap] = {};
 
 PortalEvents s_pending_events{};
@@ -142,11 +149,9 @@ pre{background:#020617;border:1px solid #1e293b;border-radius:8px;padding:10px;o
     </div>
     <div class="checks">
       <label class="chk"><input id="haptic" type="checkbox"> Haptic Vibration</label>
-      <label class="chk"><input id="speaker" type="checkbox"> UI Chirps &amp; Chime</label>
-      <label class="chk"><input id="chime" type="checkbox"> Hourly Chime</label>
+      <label class="chk"><input id="speaker" type="checkbox"> UI Tactile Chirps</label>
       <label class="chk"><input id="tilt" type="checkbox"> Wrist Tilt-Wake</label>
       <label class="chk"><input id="shake_skip" type="checkbox"> Wrist Shake Next Station</label>
-      <label class="chk"><input id="alarm_radio" type="checkbox"> Wake Alarm with Radio</label>
     </div>
     <div class="btns">
       <button onclick="saveCfg()">Save Stations &amp; Settings</button>
@@ -312,10 +317,8 @@ async function loadAll(){
   $('el_s').value = cf.el_s ?? 5;
   $('haptic').checked = !!cf.haptic;
   $('speaker').checked = !!cf.speaker;
-  $('chime').checked = !!cf.chime;
   $('tilt').checked = !!cf.tilt_wake;
   $('shake_skip').checked = !!cf.shake_skip;
-  $('alarm_radio').checked = !!cf.alarm_radio;
   stationsState = Array.isArray(cf.stations) ? cf.stations.map(s => ({ name: s.name || '', url: s.url || '' })) : [];
   renderStations();
   renderScanList(sc.aps || []);
@@ -337,8 +340,7 @@ async function saveCfg(){
     sleep_s: parseInt($('sleep_s').value||'90',10),
     el_s: parseInt($('el_s').value||'5',10),
     haptic: $('haptic').checked, speaker: $('speaker').checked,
-    chime: $('chime').checked, tilt_wake: $('tilt').checked,
-    shake_skip: $('shake_skip').checked, alarm_radio: $('alarm_radio').checked,
+    tilt_wake: $('tilt').checked, shake_skip: $('shake_skip').checked,
     stations: stationsState
   };
   if (!$('wifi_open').checked && $('pass').value) body.pass = $('pass').value;
@@ -486,6 +488,7 @@ void build_status_json(const PortalRuntimeContext& ctx, JsonDocument* doc) {
   (*doc)["radio_codec"] = radio_codec_label(st.radio_codec);
   (*doc)["radio_bitrate"] = st.radio_bitrate_kbps;
   (*doc)["radio_buffer_pct"] = st.radio_buffer_pct;
+  (*doc)["radio_buf_kb"] = radio_stream_buffer_kb();
   (*doc)["radio_vu"] = st.radio_vu_level;
   (*doc)["radio_volume"] = st.radio_volume;
   (*doc)["active_station"] = st.active_station;
@@ -565,27 +568,29 @@ bool execute_and_queue_action(const char* name, JsonVariantConst req_obj,
     if (idx < 0 || idx >= ctx.config->station_count) {
       return fail(400, "invalid_station");
     }
-    WatchConfig next = *ctx.config;
-    next.active_station = static_cast<uint8_t>(idx);
-    if (!save_watch_config(next)) return fail(500, "storage_failed");
+    std::unique_ptr<WatchConfig> next(new (std::nothrow) WatchConfig(*ctx.config));
+    if (!next) return fail(500, "no_mem");
+    next->active_station = static_cast<uint8_t>(idx);
+    if (!save_watch_config(*next)) return fail(500, "storage_failed");
     if (!ev->enqueue_action(PortalAction::RadioTune)) {
       save_watch_config(*ctx.config);
       return fail(503, "queue_full");
     }
-    *ctx.config = next;
+    *ctx.config = *next;
     return true;
   }
 
   if (strcmp(name, "reset_config") == 0) {
     if (ctx.config == nullptr) return fail(503, "unavailable");
-    WatchConfig next = *ctx.config;
-    if (!reset_watch_config_defaults(&next)) {
+    std::unique_ptr<WatchConfig> next(new (std::nothrow) WatchConfig(*ctx.config));
+    if (!next) return fail(500, "no_mem");
+    if (!reset_watch_config_defaults(next.get())) {
       return fail(500, "storage_failed");
     }
     if (!ev->enqueue_action(PortalAction::ResetConfig)) {
       return fail(503, "queue_full");
     }
-    *ctx.config = next;
+    *ctx.config = *next;
     return true;
   }
 
@@ -602,29 +607,30 @@ bool execute_and_queue_action(const char* name, JsonVariantConst req_obj,
   if (strcmp(name, "alarm_toggle") == 0 || strcmp(name, "alarm_hour") == 0 ||
       strcmp(name, "alarm_min") == 0 || strcmp(name, "alarm_radio_toggle") == 0) {
     if (ctx.config == nullptr) return fail(503, "unavailable");
-    WatchConfig next = *ctx.config;
+    std::unique_ptr<WatchConfig> next(new (std::nothrow) WatchConfig(*ctx.config));
+    if (!next) return fail(500, "no_mem");
     PortalAction act = PortalAction::AlarmToggle;
     if (strcmp(name, "alarm_toggle") == 0) {
-      next.alarm_enabled = !next.alarm_enabled;
+      next->alarm_enabled = !next->alarm_enabled;
       act = PortalAction::AlarmToggle;
     } else if (strcmp(name, "alarm_hour") == 0) {
-      alarm_cycle_hour(&next);
+      alarm_cycle_hour(next.get());
       act = PortalAction::AlarmHour;
     } else if (strcmp(name, "alarm_min") == 0) {
-      alarm_cycle_minute_step(&next, 5);
+      alarm_cycle_minute_step(next.get(), 5);
       act = PortalAction::AlarmMin;
     } else {
-      next.alarm_radio = !next.alarm_radio;
+      next->alarm_radio = !next->alarm_radio;
       act = PortalAction::AlarmRadioToggle;
     }
-    if (!save_watch_config(next)) {
+    if (!save_watch_config(*next)) {
       return fail(500, "storage_failed");
     }
     if (!ev->enqueue_action(act)) {
       save_watch_config(*ctx.config);
       return fail(503, "queue_full");
     }
-    *ctx.config = next;
+    *ctx.config = *next;
     return true;
   }
 
@@ -639,43 +645,48 @@ bool apply_config_update(const char* json, size_t len, WatchConfig* cfg,
     if (http_status_out != nullptr) *http_status_out = 400;
     return false;
   }
-  const WatchConfig prev = *cfg;
-  WatchConfig next = *cfg;
-  if (!parse_watch_config_json(json, len, &next, true, err_out, err_size)) {
+  std::unique_ptr<WatchConfig> prev(new (std::nothrow) WatchConfig(*cfg));
+  std::unique_ptr<WatchConfig> next(new (std::nothrow) WatchConfig(*cfg));
+  if (!prev || !next) {
+    if (err_out != nullptr && err_size > 0) snprintf(err_out, err_size, "no_mem");
+    if (http_status_out != nullptr) *http_status_out = 500;
+    return false;
+  }
+  if (!parse_watch_config_json(json, len, next.get(), true, err_out, err_size)) {
     if (http_status_out != nullptr) *http_status_out = 400;
     return false;
   }
-  if (!save_watch_config(next)) {
+  if (!save_watch_config(*next)) {
     if (err_out != nullptr && err_size > 0) snprintf(err_out, err_size, "storage_failed");
     if (http_status_out != nullptr) *http_status_out = 500;
     return false;
   }
   if (!ev->enqueue_action(PortalAction::ApplyConfig)) {
-    save_watch_config(prev);
+    save_watch_config(*prev);
     if (err_out != nullptr && err_size > 0) snprintf(err_out, err_size, "queue_full");
     if (http_status_out != nullptr) *http_status_out = 503;
     return false;
   }
 
-  *cfg = next;
-  if (strcmp(prev.wifi_ssid, next.wifi_ssid) != 0 ||
-      strcmp(prev.wifi_password, next.wifi_password) != 0 ||
-      strcmp(prev.timezone, next.timezone) != 0) {
+  *cfg = *next;
+  if (strcmp(prev->wifi_ssid, next->wifi_ssid) != 0 ||
+      strcmp(prev->wifi_password, next->wifi_password) != 0 ||
+      strcmp(prev->timezone, next->timezone) != 0) {
     ev->network_changed = true;
   }
-  if (next.wifi_ssid[0] == '\0') {
+  if (next->wifi_ssid[0] == '\0') {
     ev->ssid_cleared = true;
   }
-  if (prev.haptic_enabled != next.haptic_enabled ||
-      prev.speaker_enabled != next.speaker_enabled ||
-      prev.hourly_chime != next.hourly_chime ||
-      prev.tilt_wake_enabled != next.tilt_wake_enabled ||
-      prev.volume != next.volume) {
+  if (prev->haptic_enabled != next->haptic_enabled ||
+      prev->speaker_enabled != next->speaker_enabled ||
+      prev->hourly_chime != next->hourly_chime ||
+      prev->tilt_wake_enabled != next->tilt_wake_enabled ||
+      prev->volume != next->volume) {
     ev->feedback_changed = true;
   }
-  if (prev.active_station != next.active_station ||
-      prev.station_count != next.station_count ||
-      memcmp(prev.stations, next.stations, sizeof(prev.stations)) != 0) {
+  if (prev->active_station != next->active_station ||
+      prev->station_count != next->station_count ||
+      memcmp(prev->stations, next->stations, sizeof(prev->stations)) != 0) {
     ev->station_changed = true;
   }
   return true;
@@ -764,6 +775,10 @@ void handle_http_routes() {
       return;
     }
     const String body = s_server.arg("plain");
+    if (body.length() > kCfgJsonBufCap) {
+      s_server.send(413, "application/json", "{\"ok\":false,\"error\":\"payload_too_large\"}");
+      return;
+    }
     char err_msg[40] = "bad_json";
     int status = 400;
     if (!apply_config_update(body.c_str(), body.length(), s_active_ctx->config,
@@ -830,7 +845,12 @@ void handle_http_routes() {
     }
     JsonDocument doc;
     const String body = s_server.arg("plain");
-    if (deserializeJson(doc, body) || !doc["name"].is<const char*>()) {
+    if (body.length() > kCfgJsonBufCap) {
+      s_server.send(413, "application/json", "{\"ok\":false,\"error\":\"payload_too_large\"}");
+      return;
+    }
+    if (!deserialize_json_object_exact(body.c_str(), body.length(), &doc) ||
+        !doc["name"].is<const char*>()) {
       s_server.send(400, "application/json", "{\"ok\":false,\"error\":\"invalid_action\"}");
       return;
     }
@@ -871,9 +891,14 @@ void send_serial_json(JsonDocument& resp) {
 
 void process_serial_line(const char* line, size_t len,
                          const PortalRuntimeContext& ctx, PortalEvents* ev) {
-  if (line == nullptr || len < 2 || line[0] != '{') return;
+  if (line == nullptr || len == 0) return;
+  size_t first_non_ws = 0;
+  while (first_non_ws < len && (line[first_non_ws] == ' ' || line[first_non_ws] == '\t')) {
+    ++first_non_ws;
+  }
+  if (first_non_ws >= len || line[first_non_ws] != '{') return;
   JsonDocument doc;
-  if (deserializeJson(doc, line, len) || !doc.is<JsonObject>()) {
+  if (!deserialize_json_object_exact(line, len, &doc)) {
     Serial.println("@JSON:{\"ok\":false,\"error\":\"invalid_json\"}");
     return;
   }
@@ -937,6 +962,8 @@ void process_serial_line(const char* line, size_t len,
     resp["net_empty_hits"] = pf.net_empty_hits;
     resp["buf_fill_min"] = pf.buf_fill_min;
     resp["buf_fill_max"] = pf.buf_fill_max;
+    resp["rebuffer_count"] = pf.rebuffer_count;
+    resp["net_bytes"] = pf.net_bytes;
     resp["spk_dma_len"] = pf.spk_dma_len;
     resp["spk_dma_cnt"] = pf.spk_dma_cnt;
     resp["spk_core"] = pf.spk_core;
@@ -976,13 +1003,19 @@ void process_serial_line(const char* line, size_t len,
   }
   if (strcmp(cmd, "set_config") == 0 && ctx.config != nullptr) {
     String cfg_json;
-    if (doc["config"].is<JsonObject>()) {
-      serializeJson(doc["config"], cfg_json);
+    bool wrapper_valid = true;
+    if (doc.containsKey("config")) {
+      if (doc["config"].is<JsonObject>()) {
+        serializeJson(doc["config"], cfg_json);
+      } else {
+        wrapper_valid = false;
+      }
     } else {
       cfg_json = String(line, len);
     }
     char err_msg[40] = "invalid_config";
-    const bool ok = apply_config_update(cfg_json.c_str(), cfg_json.length(),
+    const bool ok = wrapper_valid &&
+                    apply_config_update(cfg_json.c_str(), cfg_json.length(),
                                         ctx.config, ev, err_msg, sizeof(err_msg),
                                         nullptr);
     if (ok) log_push("Cfg saved via USB");
@@ -1003,7 +1036,16 @@ void process_serial_line(const char* line, size_t len,
     return;
   }
   if (strcmp(cmd, "action") == 0) {
-    const char* name = doc["name"] | "";
+    if (!doc["name"].is<const char*>()) {
+      JsonDocument resp;
+      attach_id(resp);
+      resp["ok"] = false;
+      resp["cmd"] = "action";
+      resp["error"] = "invalid_action";
+      send_serial_json(resp);
+      return;
+    }
+    const char* name = doc["name"].as<const char*>();
     const char* err_msg = "invalid_action";
     const bool ok = execute_and_queue_action(
         name, doc.as<JsonVariantConst>(), ctx, ev, &err_msg, nullptr);
@@ -1082,6 +1124,9 @@ void stop_portal() {
     s_dns.stop();
     WiFi.softAPdisconnect(true);
     WiFi.enableAP(false);
+    if ((WiFi.getMode() & WIFI_MODE_STA) != 0) {
+      esp_wifi_set_ps(WIFI_PS_NONE);
+    }
     s_ap_running = false;
   }
   memset(s_ap_pass, 0, sizeof(s_ap_pass));
@@ -1138,17 +1183,29 @@ PortalEvents poll_portal_and_serial(const PortalRuntimeContext& ctx) {
     if (ch < 0) break;
     if (ch == '\r') continue;
     if (ch == '\n') {
-      if (!s_serial_overflow && s_serial_len > 0) {
+      if (s_serial_overflow) {
+        if (s_serial_overflow_is_json) {
+          Serial.println("@JSON:{\"ok\":false,\"error\":\"frame_too_large\"}");
+        }
+      } else if (s_serial_len > 0) {
         s_serial_buf[s_serial_len] = '\0';
         process_serial_line(s_serial_buf, s_serial_len, ctx, &ev);
       }
       s_serial_len = 0;
       s_serial_overflow = false;
+      s_serial_overflow_is_json = false;
       continue;
     }
     if (s_serial_overflow) continue;
     if (s_serial_len + 1 >= kSerialLineCap) {
       s_serial_overflow = true;
+      size_t first_non_ws = 0;
+      while (first_non_ws < s_serial_len &&
+             (s_serial_buf[first_non_ws] == ' ' || s_serial_buf[first_non_ws] == '\t')) {
+        ++first_non_ws;
+      }
+      s_serial_overflow_is_json =
+          (first_non_ws < s_serial_len && s_serial_buf[first_non_ws] == '{');
       continue;
     }
     s_serial_buf[s_serial_len++] = static_cast<char>(ch);

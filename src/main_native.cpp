@@ -9,8 +9,11 @@
 #include <string.h>
 #include <vector>
 
+#include <ArduinoJson.h>
+
 #include "hw/device_portal.h"
 #include "ui/watch_face.h"
+#include "watch/watch_json.h"
 #include "watch/watch_state.h"
 
 namespace {
@@ -412,7 +415,9 @@ bool run_tests() {
                                      kZurichTz, sched_cfg, &wake_latch, nullptr);
     check("unifies awake and sleep DST-aware alarm latch",
           awake_late_fires && occ.key.month == 1 && occ.key.day == 15 &&
-          awake_same_min_dedup && wake_s == 60 && timer_wake_latched,
+          awake_same_min_dedup && wake_s == 60 && timer_wake_latched &&
+          watch::alarm_minutes_until(7, 30, 7, 30) == 0 &&
+          watch::alarm_minutes_until(7, 29, 7, 30) == 1,
           &passed, &failed);
 
     const int64_t legacy_winter_utc =
@@ -470,6 +475,45 @@ bool run_tests() {
           c_after_vu == c0 && c_after_status == c0 + 1 && c_after_codec == c0 + 2 &&
           watch::next_eq_mode(watch::RadioEqMode::Loud) == watch::RadioEqMode::BassBoost &&
           strcmp(watch::radio_eq_label(watch::RadioEqMode::BassBoost), "BASS+") == 0,
+          &passed, &failed);
+
+    JsonDocument exact_doc;
+    const char valid_ws[] = "  {\"volume\":70} \r\n";
+    const char legacy_flat[] = "{\"id\":1,\"cmd\":\"set_config\",\"volume\":72}";
+    const char trail_junk[] = "{\"volume\":70}junk";
+    const char concat_obj[] = "{\"volume\":70}{\"volume\":80}";
+    const char trail_comment[] = "{\"volume\":70}//c";
+    const char lead_comment[] = "/*c*/{\"volume\":70}";
+    const char embed_nul[] = "{\"volume\":70}\0x";
+    const char trunc_obj[] = "{\"volume\":70";
+    watch::WatchConfig frame_cfg;
+    char frame_err[64] = {};
+    const bool valid_ws_ok =
+        watch::deserialize_json_object_exact(valid_ws, sizeof(valid_ws) - 1U, &exact_doc) &&
+        watch::parse_watch_config_json(valid_ws, sizeof(valid_ws) - 1U, &frame_cfg, true,
+                                       frame_err, sizeof(frame_err)) &&
+        frame_cfg.volume == 70;
+    const bool legacy_flat_ok =
+        watch::parse_watch_config_json(legacy_flat, sizeof(legacy_flat) - 1U, &frame_cfg,
+                                       true, frame_err, sizeof(frame_err)) &&
+        frame_cfg.volume == 72;
+    const bool bad_frames_rejected =
+        !watch::deserialize_json_object_exact(trail_junk, sizeof(trail_junk) - 1U, &exact_doc) &&
+        !watch::deserialize_json_object_exact(concat_obj, sizeof(concat_obj) - 1U, &exact_doc) &&
+        !watch::deserialize_json_object_exact(trail_comment, sizeof(trail_comment) - 1U, &exact_doc) &&
+        !watch::deserialize_json_object_exact(lead_comment, sizeof(lead_comment) - 1U, &exact_doc) &&
+        !watch::deserialize_json_object_exact(embed_nul, sizeof(embed_nul) - 1U, &exact_doc) &&
+        !watch::deserialize_json_object_exact(trunc_obj, sizeof(trunc_obj) - 1U, &exact_doc) &&
+        !watch::deserialize_json_object_exact("[1,2]", 5U, &exact_doc) &&
+        !watch::deserialize_json_object_exact("123", 3U, &exact_doc) &&
+        !watch::deserialize_json_object_exact("  \r\n\t", 5U, &exact_doc) &&
+        !watch::deserialize_json_object_exact("", 0U, &exact_doc) &&
+        !watch::parse_watch_config_json(trail_junk, sizeof(trail_junk) - 1U, &frame_cfg, true,
+                                        frame_err, sizeof(frame_err)) &&
+        strcmp(frame_err, "invalid_json") == 0 &&
+        frame_cfg.volume == 72;
+    check("enforces full-frame JSON object boundaries and accepts valid legacy payloads",
+          valid_ws_ok && legacy_flat_ok && bad_frames_rejected,
           &passed, &failed);
 
     printf("Feature tests: %u passed, %u failed.\n", passed, failed);

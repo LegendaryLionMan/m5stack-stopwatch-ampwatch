@@ -46,6 +46,8 @@ uint32_t s_net_read_max_us = 0;
 uint32_t s_net_empty_hits = 0;
 uint32_t s_buf_fill_min = 0xFFFFFFFFu;
 uint32_t s_buf_fill_max = 0;
+uint32_t s_rebuffer_count = 0;
+uint32_t s_net_bytes = 0;
 uint16_t s_spk_dma_len = 0;
 uint16_t s_spk_dma_cnt = 0;
 uint8_t s_spk_core = 0;
@@ -87,6 +89,8 @@ void reset() {
     s_net_empty_hits = 0;
     s_buf_fill_min = 0xFFFFFFFFu;
     s_buf_fill_max = 0;
+    s_rebuffer_count = 0;
+    s_net_bytes = 0;
     portEXIT_CRITICAL(&s_audio_mux);
 }
 
@@ -160,6 +164,19 @@ void record_net_read(uint32_t us, bool empty_hit) {
     portEXIT_CRITICAL(&s_audio_mux);
 }
 
+void record_net_bytes(uint32_t bytes) {
+    if (bytes == 0U) return;
+    portENTER_CRITICAL(&s_audio_mux);
+    s_net_bytes += bytes;
+    portEXIT_CRITICAL(&s_audio_mux);
+}
+
+void record_rebuffer() {
+    portENTER_CRITICAL(&s_audio_mux);
+    ++s_rebuffer_count;
+    portEXIT_CRITICAL(&s_audio_mux);
+}
+
 Snapshot snapshot() {
     Snapshot out{};
     const int64_t now_us = esp_timer_get_time();
@@ -206,6 +223,8 @@ Snapshot snapshot() {
     out.net_empty_hits = s_net_empty_hits;
     out.buf_fill_min = (s_buf_fill_min == 0xFFFFFFFFu) ? 0U : s_buf_fill_min;
     out.buf_fill_max = s_buf_fill_max;
+    out.rebuffer_count = s_rebuffer_count;
+    out.net_bytes = s_net_bytes;
     out.spk_dma_len = s_spk_dma_len;
     out.spk_dma_cnt = s_spk_dma_cnt;
     out.spk_core = s_spk_core;

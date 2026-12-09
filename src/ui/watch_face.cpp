@@ -8,6 +8,7 @@
 #include <string.h>
 
 #ifdef ARDUINO
+#include <Arduino.h>
 #include <esp_heap_caps.h>
 #define WATCH_HOT_FN __attribute__((optimize("O2")))
 #if STOPWATCH_BENCH
@@ -174,6 +175,7 @@ char s_mid_name[kStationNameBytes] = "";
 
 bool s_marquee_cached = false;
 uint32_t s_marquee_step_drawn = 0xFFFFFFFFu;
+RadioStatus s_marquee_status = RadioStatus::Stopped;
 char s_marquee_text[kRadioTitleBytes + 48] = "";
 
 bool s_lower_cached = false;
@@ -787,10 +789,10 @@ void draw_radio_marquee(const State & st, const uint16_t * bg) {
     restore_face_rect(bg, 84, 211, 300, 32);
 
     char raw[kRadioTitleBytes + 48] = {};
-    if (st.radio_title[0] != '\0') {
-        snprintf(raw, sizeof(raw), "%s   ***   ", st.radio_title);
-    } else if (st.radio_status == RadioStatus::Error && st.radio_error[0] != '\0') {
+    if (st.radio_status == RadioStatus::Error && st.radio_error[0] != '\0') {
         snprintf(raw, sizeof(raw), "STREAM ERROR: %s   ***   ", st.radio_error);
+    } else if (st.radio_title[0] != '\0') {
+        snprintf(raw, sizeof(raw), "%s   ***   ", st.radio_title);
     } else if (st.radio_status == RadioStatus::Connecting) {
         snprintf(raw, sizeof(raw), "CONNECTING TO STREAM...   ***   ");
     } else if (st.radio_status == RadioStatus::Buffering) {
@@ -979,6 +981,7 @@ void reset_draw_caches() {
     s_header_cached = false;
     s_mid_cached = false;
     s_marquee_cached = false;
+    s_marquee_status = RadioStatus::Stopped;
     s_lower_cached = false;
     s_pl_cards_cached = false;
 }
@@ -1247,9 +1250,10 @@ void render_now() {
 
     if (!s_marquee_cached || s_marquee_step_drawn != st.marquee_step ||
         strncmp(s_marquee_text, st.radio_title, sizeof(s_marquee_text)) != 0 ||
-        s_hdr_status != st.radio_status) {
+        s_marquee_status != st.radio_status) {
         s_marquee_cached = true;
         s_marquee_step_drawn = st.marquee_step;
+        s_marquee_status = st.radio_status;
         snprintf(s_marquee_text, sizeof(s_marquee_text), "%s", st.radio_title);
         draw_radio_marquee(st, bg);
     }
@@ -1391,6 +1395,11 @@ void create(lv_obj_t * parent) {
     s_face_buf = alloc_rgb565_buffer(kFaceSize, kFaceSize);
     if (s_face_buf != nullptr) {
         fill_buf(s_face_buf, kFaceSize * kFaceSize, kVoidBlack);
+    } else {
+        watch::log_push("Canvas alloc failed");
+#ifdef ARDUINO
+        Serial.println("[ui] ERROR: face canvas allocation failed.");
+#endif
     }
 
     s_canvas = lv_canvas_create(s_root);

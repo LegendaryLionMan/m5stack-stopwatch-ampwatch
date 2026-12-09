@@ -45,6 +45,8 @@ struct Snapshot {
     uint32_t net_empty_hits = 0;
     uint32_t buf_fill_min = 0;
     uint32_t buf_fill_max = 0;
+    uint32_t rebuffer_count = 0;
+    uint32_t net_bytes = 0;
     uint16_t spk_dma_len = 0;
     uint16_t spk_dma_cnt = 0;
     uint8_t spk_core = 0;
@@ -63,6 +65,8 @@ void record_audio_flush(uint32_t frames, uint32_t sample_hz, bool underrun,
                         bool dropped, uint32_t gap_us, uint32_t wait_ms);
 void record_decode_step(uint32_t us, uint32_t buf_fill);
 void record_net_read(uint32_t us, bool empty_hit);
+void record_net_bytes(uint32_t bytes);
+void record_rebuffer();
 Snapshot snapshot();
 #else
 inline void reset() {}
@@ -74,6 +78,8 @@ inline void set_speaker_cfg(uint16_t, uint16_t, uint8_t, uint8_t) {}
 inline void record_audio_flush(uint32_t, uint32_t, bool, bool, uint32_t, uint32_t) {}
 inline void record_decode_step(uint32_t, uint32_t) {}
 inline void record_net_read(uint32_t, bool) {}
+inline void record_net_bytes(uint32_t) {}
+inline void record_rebuffer() {}
 inline Snapshot snapshot() { return Snapshot{}; }
 #endif
 
