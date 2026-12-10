@@ -2,23 +2,23 @@
 
 ## Reporting a Vulnerability
 
-If you discover a security or privacy issue in **AMP Watch (`m5stack-stopwatch-ampwatch`)**, please contact the maintainer directly rather than filing a public GitHub issue with secrets or exploit payloads.
+If you discover a security or privacy issue in **M5Stack StopWatch Boilerplate** or a project generated from it, please contact the maintainer directly rather than filing a public GitHub issue with secrets or exploit payloads.
 
 ## Threat Model
 
-This repository builds **AMP Watch** ESP32-S3R8 firmware (`m5stack-stopwatch`), native LVGL/SDL previews, and an offline HTML owner quick-reference & Web Serial / SoftAP setup portal (`quick-reference.html` + `192.168.4.1`).
+This repository builds **M5Stack StopWatch C152** ESP32-S3 firmware, native LVGL/SDL previews, an offline HTML quick-reference card (`quick-reference.html`), and an optional setup companion (`companion/index.html`) for Web Serial USB and watch hotspot (`http://192.168.4.1`) configuration.
 
 | In scope | Out of scope |
 | :--- | :--- |
-| Wi-Fi SSID/password, API key, token, or private-key leakage in tracked files (`include/watch_config.h`, `*.local.h`, `*.local.json`, `.env*`, `*.key`, `*.pem`) | Physical extraction from an unlocked device in possession of an attacker |
-| Hardcoded personal filesystem or local checkout paths (`C:\Users\<user>`, `/Users/<user>`, `/home/<user>`, `C:\dev\...`) | Third-party browser extensions or upstream radio stream operators |
-| Ephemeral SoftAP WPA2 passphrase & session setup-key handling (generated with `esp_random()`, kept in RAM only, validated with constant-time compare) | Public Internet hosting (hotspot runs locally on `192.168.4.1`) |
-| Zero external CDN, tracker, or analytics requests from `quick-reference.html` and device portal HTML | Compromised host OS or malicious USB hardware |
+| Wi-Fi SSID/password, API key, token, or private-key leakage in tracked files (`watch_config.h`, `*.local.h`, `*.local.json`, `.env*`, `*.key`, `*.pem`) | Physical extraction from an unlocked device in possession of an attacker |
+| Hardcoded personal filesystem or local checkout paths (`C:\Users\<user>`, `/Users/<user>`, `/home/<user>`, `C:\dev\...`) | Third-party browser extensions |
+| Ephemeral hotspot setup-key handling (session keys live in memory only; never persisted in `localStorage`/`sessionStorage` or Git) | Public Internet hosting (hotspot runs locally on `192.168.4.1`) |
+| Zero external CDN, tracker, or network requests from `quick-reference.html` and `companion/index.html` | Compromised host OS or malicious USB hardware |
 
-## Secret-Handling & Provisioning Rules
+## Secret-Handling & Companion Rules
 
-1. **Keep local credentials out of Git.** Place build Wi-Fi defaults in gitignored `include/watch_config.h` (copied from `include/watch_config.h.example`) and keep NVS passwords masked via `wifi_set: true/false`.
-2. **Protect setup portal boundaries.** SoftAP REST API requests require an AP interface match (`require_softap_client`) and per-session `X-Setup-Token` (`require_session_auth`), enforce body size limits (`413 payload_too_large`), and validate strict JSON object framing.
+1. **Keep local credentials out of Git.** Place Wi-Fi or product secrets in ignored files (`watch_config.h`, `*.local.h`, `*.local.json`, `.env`) and commit only blank or synthetic `.env.example` templates.
+2. **Protect setup companion integrity.** `companion/index.html` enforces a strict `Content-Security-Policy` (`default-src 'none'; connect-src 'self'`), clears stale readings and disables saving immediately when a setup key is rejected or a link drops, and never persists hotspot keys to browser storage.
 3. **Verify before every commit.** Run the automated secret & path hygiene scanner:
 
 ```powershell

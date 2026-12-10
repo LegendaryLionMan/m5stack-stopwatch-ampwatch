@@ -1,6 +1,6 @@
 # Repository Structure & Multi-Agent Tidiness Policy
 
-This policy keeps **AMP Watch (`m5stack-stopwatch-ampwatch`)** organized when multiple humans, AI coding harnesses (Gemini/Antigravity, Claude Code, Codex, GitHub Copilot, OpenCode, Kilo Code), and CI runners collaborate over time.
+This policy keeps **M5Stack StopWatch** repositories organized when multiple humans, AI coding harnesses (Gemini/Antigravity, Claude Code, Codex, GitHub Copilot, OpenCode, Kilo Code), and CI runners collaborate over time.
 
 ---
 
@@ -8,36 +8,37 @@ This policy keeps **AMP Watch (`m5stack-stopwatch-ampwatch`)** organized when mu
 
 ```text
 <repo-root>/
-├── project-status.json                 # Active lifecycle stage (00-05) & boilerplate lineage manifest
-├── AGENTS.md                           # Single canonical agent guide & hardware invariants
+├── project-status.json                 # Active lifecycle stage (00-05) & current focus manifest
+├── AGENTS.md                           # Single canonical agent guide & invariants
 ├── CLAUDE.md                           # Thin pointer -> AGENTS.md (Claude Code)
 ├── GEMINI.md                           # Thin pointer -> AGENTS.md (Gemini / Antigravity)
-├── README.md                           # Project overview, banner, QA gallery & build/release docs
+├── README.md                           # Project overview, build/test commands & stage map
 ├── CHANGELOG.md                        # Keep a Changelog (SemVer release history)
-├── SECURITY.md                         # AMP Watch threat model & secret-handling rules
-├── LICENSE                             # MIT License
+├── SECURITY.md                         # StopWatch threat model & secret-handling rules
+├── LICENSE                             # Default MIT License (state & replace if another applies)
 ├── platformio.ini                      # Root PlatformIO environments (native & ESP32-S3 C152)
-├── quick-reference.html                # Printable offline owner card & Web Serial / Hotspot Hub
-├── qa_screenshots/                     # 6-shot deterministic visual QA gallery (01_amp_*.png)
+├── quick-reference.html                # Printable offline owner card
+├── qa_screenshots/                     # 6-shot visual QA gallery (01..03 round 468x468 RGBA, 04..06 browser QA)
 ├── .editorconfig                       # Cross-OS encoding & indentation rules
-├── .gitignore                          # Excludes .pio/, credentials, logs & .tmp/
+├── .gitignore                          # Excludes .pio/, node_modules/, secrets, logs & .tmp/
 ├── .gitattributes                      # Line-ending rules for scripts & hooks
 │
 ├── 00. Requirements/                   # REQUIREMENTS.md (product brief & stable requirement IDs)
 ├── 01. Planning/                       # PLAN.md, IDEAS.md & PROJECT-REVIEW.md
-├── 02. Implementation/                 # README.md & MODULES.md
-├── 03. Testing/                        # TESTING.md, BUG_REPORT.md & BUG_AUDIT.md
-├── 04. Documentation/                  # header-banner.png, USER_MANUAL.md, BOILERPLATE-UPGRADES.md, DEVELOPMENT.md, GIT-WORKFLOW.md, M5STACK-ECOSYSTEM.md, SKILLS.md, STRUCTURE-POLICY.md
+├── 02. Implementation/                 # README.md, MODULES.md & firmware/ (portable core + board adapters)
+├── 03. Testing/                        # TESTING.md, BUG_REPORT.md, native/, host/ & companion/
+├── 04. Documentation/                  # header-banner.png, USER_MANUAL.md, HARDWARE-PLAYBOOK.md, BOILERPLATE-UPGRADES.md, PROJECTS.md, DEVELOPMENT.md, GIT-WORKFLOW.md, M5STACK-ECOSYSTEM.md, SKILLS.md, STRUCTURE-POLICY.md
 ├── 05. Go-Live/                        # RELEASE.md (firmware packaging, SemVer & GitHub Release checklist)
 │
-├── src/                                # C++ firmware & native preview (watch/, ui/, hw/, app/, main_*.cpp)
-├── include/                            # Build headers & gitignored watch_config.h (+ watch_config.h.example)
-├── tools/                              # project.py, render_branding.py, branding.json, release_package.py, security_audit.py, boilerplate-manifest.json, qa_native.ps1, bench_hw.py
+├── companion/                          # Single-source HTML setup companion (Web Serial & hotspot AP)
+├── tools/                              # project.py, render_branding.py, branding.json, qa_capture.py, bench_hw.py, release_package.py, boilerplate_upgrade.py, boilerplate-manifest.json, lvgl_replay.py, check_owner_card.py, embed_companion.py, security_audit.py
 ├── .agents/skills/<name>/SKILL.md      # Agent skills (Antigravity / Codex / generic agents)
 ├── .github/
 │   ├── copilot-instructions.md         # Thin pointer -> AGENTS.md (GitHub Copilot)
 │   ├── skills/<name>/SKILL.md          # Byte-identical mirror of .agents/skills/
-│   ├── workflows/                      # verify.yml (CI) & release.yml (tag/manual GitHub Releases)
+│   ├── workflows/                      # verify.yml, release.yml (v* firmware .bin packaging), pages.yml (Owner Hub)
+│   ├── release.yml                     # Auto-categorized GitHub Release notes
+│   ├── dependabot.yml                  # Weekly GitHub Actions & companion npm updates
 │   ├── CONTRIBUTING.md                 # Contributor setup & PR workflow
 │   ├── pull_request_template.md        # PR verification checklist
 │   └── ISSUE_TEMPLATE/                 # Structured bug & feature templates
@@ -51,13 +52,26 @@ This policy keeps **AMP Watch (`m5stack-stopwatch-ampwatch`)** organized when mu
 1. **One Canonical Source of Truth Per Document Class**:
    - Update `README.md`, `AGENTS.md`, `CHANGELOG.md`, `00. Requirements/REQUIREMENTS.md`, `01. Planning/PLAN.md`, `03. Testing/TESTING.md`, and `03. Testing/BUG_REPORT.md` in place.
    - Keep `CLAUDE.md`, `GEMINI.md`, and `.github/copilot-instructions.md` as thin pointers to `AGENTS.md`. Never duplicate rule text there.
-2. **Strict Repo-Root Tidiness**:
-   - Never leave stray `REPORT-*.md`, `PLAN-*.md`, temporary scripts, `.log`, `.bak`, raw `.rgb565` dumps, or ad-hoc screenshots at the repository root.
+2. **Strict Repo-Root Allowlist (Enforced in Host Tests & CI)**:
+   - Only approved project files and directories may live at the repository root (`03. Testing/host/test_hygiene.py` fails on unlisted root files).
 3. **Ephemeral Scratch Goes Outside Tracked Folders**:
-   - Place temporary scripts, release staging files, or logs in the OS temp folder (`tempfile.gettempdir()`) or gitignored `.tmp/`. Clean scratch artifacts before handoff.
+   - Place temporary scripts, raw `.rgb565` captures, ad-hoc PNG screenshots, debug dumps, or logs in the OS temp folder (`tempfile.gettempdir()`) or gitignored `.tmp/`. Delete scratch artifacts before handoff.
 4. **Synced Skills Parity**:
-   - Keep `.agents/skills/<name>/SKILL.md` and `.github/skills/<name>/SKILL.md` **byte-for-byte identical**. Checked automatically by `python tools/project.py check` and `python tools/project.py doctor`.
-5. **Mandatory README Header Banner & QA Gallery**:
-   - Open `README.md` with `04. Documentation/header-banner.png` (`2240×720`, rendered from `tools/branding.json` via `python tools/render_branding.py`) and maintain `qa_screenshots/01_amp_*.png` via `tools/qa_native.ps1`.
-6. **Clean Security Audit**:
-   - Keep `include/watch_config.h` untracked and run `python tools/security_audit.py` before every commit (`0` findings).
+   - Keep `.agents/skills/<name>/SKILL.md` and `.github/skills/<name>/SKILL.md` **byte-for-byte identical**. Checked automatically by `python tools/project.py check` and `03. Testing/host/test_hygiene.py`.
+5. **Default License Transparency**:
+   - This boilerplate ships with `LICENSE` set to MIT by default. When creating a new project from the boilerplate that uses third-party assets or a different license, explicitly state the license choice and replace `LICENSE` before distribution.
+6. **Mandatory README Header Banner & QA Gallery**:
+   - Every repository opens `README.md` with `04. Documentation/header-banner.png` (`2240×720`, rendered from `tools/branding.json` via `python tools/render_branding.py`) and maintains `qa_screenshots/01..06` via `python tools/qa_capture.py` (with `01..03` as `468×468` RGBA with transparent corners). Enforced by `project.py check` and `test_hygiene.py`.
+
+---
+
+## 3. Forbidden Antipatterns (Never Repeat These)
+
+| ID | Antipattern | Why It Hurts | Required Practice |
+| :--- | :--- | :--- | :--- |
+| **AP1** | Multiple `PLAN-*.md` or `*-v2.md` files at root | Next session reads a stale plan and contradicts active decisions | Keep the single active plan in `01. Planning/PLAN.md` and ideas in `01. Planning/IDEAS.md` |
+| **AP2** | `REPORT-*.md`, `NOTES-*.md`, or `HANDOFF-*.md` at root | Clutters root and diverges from the project log | Log defects and handoffs in `03. Testing/BUG_REPORT.md` and release notes in `CHANGELOG.md` |
+| **AP3** | Ad-hoc `temp_*.py`, `debug_*.html`, `*.log`, `*.bak`, or `*.png` at root | Pollutes commits and breaks root hygiene checks | Use `tempfile.gettempdir()` or gitignored `.tmp/` and clean up before handoff |
+| **AP4** | Orphan backup directories (`*-backup/`, `*-copy/`) | Bloat and duplicate symbol matches | Rely on Git work branches and tags — never copy folders inside the repo |
+| **AP5** | Hardcoded personal or local paths (`C:\Users\<user>\...`, `C:\dev\...`) | Breaks on CI and other developers' machines | Resolve paths dynamically via `Path(__file__)`; checked by `tools/security_audit.py` |
+| **AP6** | Divergent `.agents/skills/` vs `.github/skills/` | Different harnesses follow conflicting instructions | Edit both identically; verified by `project.py check` and `test_hygiene.py` |

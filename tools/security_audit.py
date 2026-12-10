@@ -1,10 +1,11 @@
-"""tools/security_audit.py — Portable secret, private-key & hardcoded-path scanner."""
+"""tools/security_audit.py — Portable secret, private-key & hardcoded user-path scanner."""
 from __future__ import annotations
 
 import argparse
 import fnmatch
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -18,7 +19,6 @@ SKIP_DIRS = {
     "venv",
     "node_modules",
     ".tmp",
-    "dist",
     "artifacts",
 }
 SKIP_EXTENSIONS = {
@@ -95,7 +95,7 @@ FORBIDDEN_SECRET_GLOBS = (
 
 def _is_forbidden_secret_file(rel: Path) -> bool:
     name = rel.name
-    if name in (".env.example", "watch_config.h.example"):
+    if name == ".env.example":
         return False
     return any(fnmatch.fnmatch(name, pattern) for pattern in FORBIDDEN_SECRET_GLOBS)
 
@@ -166,6 +166,7 @@ def scan_repo(root: Path = REPO_ROOT) -> list[dict[str, object]]:
                 for match in pat.finditer(line):
                     segment = match.group(1).strip().strip(".,;:")
                     if rule == "hardcoded_windows_dev_path":
+                        # Allow pure ellipsis placeholders like `C:\dev\...` in docs; match any real folder name.
                         rest = match.group(1).strip()
                         if rest.startswith("...") or rest.startswith("<"):
                             continue

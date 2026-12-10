@@ -1,23 +1,50 @@
 ---
 name: boilerplate-upgrade
 description: >-
-  Check AMP Watch's recorded boilerplate lineage against upstream
-  m5stack-stopwatch-template, review CHANGELOG upgrade notes, and keep
-  managed vs project-owned paths cleanly separated.
+  Check a project's recorded boilerplate version against the latest upstream
+  release, review CHANGELOG upgrade notes, apply manifest-classified 3-way
+  upgrades safely on a branch, adopt pre-boilerplate repositories, and update
+  the public project registry.
 ---
 
 # Boilerplate Lineage & Upgrade Workflow
 
-Follow `04. Documentation/BOILERPLATE-UPGRADES.md` and `tools/boilerplate-manifest.json`.
+Follow the cross-boilerplate contract in `04. Documentation/BOILERPLATE-UPGRADES.md`.
 
-## Checking Recorded Boilerplate Lineage
+## 1. Answering "What is your boilerplate version vs latest?"
 
-1. Inspect `project-status.json` (`boilerplate` block) for the recorded upstream repository, SemVer version, commit SHA, and `synced_at` date.
-2. Compare against `https://github.com/LegendaryLionMan/m5stack-stopwatch-template/releases` (`CHANGELOG.md` -> `### Upgrade notes for derived projects`).
-3. Verify before and after any template sync:
+1. Run `python tools/project.py version` (or `--json` for structured output), or `python tools/project.py fleet --markdown` across all public siblings at once.
+2. Report:
+   - Recorded boilerplate repo (`m5stack-stopwatch-template` aliases normalize automatically), version, commit revision, and `synced_at` date from `project-status.json` (`boilerplate` block).
+   - Latest upstream boilerplate release tag and comparison status (`up-to-date`, `update-available`, `ahead`, `offline`, or `untracked`).
+3. If `status == "untracked"` (a project created before lineage tracking), offer to record its baseline with:
    ```powershell
-   python tools/security_audit.py
-   python tools/project.py doctor
-   python tools/project.py verify
+   python tools/project.py adopt --version <X.Y.Z>
    ```
-4. Never overwrite `project_owned` paths (`src/`, `include/`, `qa_screenshots/`, `tools/branding.json`, `00. Requirements/`, `01. Planning/`, `03. Testing/TESTING.md`, `03. Testing/BUG_REPORT.md`, `04. Documentation/header-banner.png`).
+
+## 2. Reviewing & Applying an Upstream Upgrade Safely
+
+1. **Inspect release notes first**:
+   ```powershell
+   python tools/project.py upgrade --check
+   ```
+   Read every `### Upgrade notes for derived projects` subsection between the project's version and the target version.
+2. **Preview classified changes** (requires a clean Git working tree):
+   ```powershell
+   python tools/project.py upgrade --plan
+   ```
+   Verify that `project_owned` files (`project-status.json`, `CHANGELOG.md`, `tools/branding.json`, `00. Requirements/`, `02. Implementation/firmware/`, `03. Testing/TESTING.md`, `03. Testing/BUG_REPORT.md`, `qa_screenshots/`, `04. Documentation/header-banner.png`) are listed as skipped.
+3. **Apply on a new branch**:
+   ```powershell
+   python tools/project.py upgrade --apply
+   ```
+   (Pass `--managed-only` to skip `merge` files like `README.md`, `AGENTS.md`, or `.github/workflows/verify.yml` and review them manually. Derived projects with custom firmware should declare `"verification"` and optional `"quick_reference"` in `project-status.json` instead of forking `tools/project.py`.)
+4. **Resolve any 3-way conflicts**, re-read the upgrade notes for manual follow-ups (e.g., refreshing `header-banner.png` or `qa_screenshots/`), and verify:
+   ```powershell
+   python tools/project.py doctor
+   python tools/project.py check
+   python tools/security_audit.py
+   python -B -m unittest discover -s "03. Testing/host"
+   ```
+5. **Commit, push the upgrade branch, and open a PR into `main`** until `merge-ready` is green.
+6. **Public registry opt-in**: If the derived project is public and listed in the upstream `04. Documentation/PROJECTS.md`, update its `Last Synced` version in the registry. Never add private repositories without explicit owner opt-in.

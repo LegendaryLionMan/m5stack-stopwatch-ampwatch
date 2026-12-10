@@ -2,26 +2,24 @@
 
 ## Set up another computer
 
-Sign in to the GitHub account with access to this repository and clone it with `gh repo clone LegendaryLionMan/m5stack-stopwatch-ampwatch` or `git clone https://github.com/LegendaryLionMan/m5stack-stopwatch-ampwatch.git`. From the repository root, enable the local push guard on each clone and copy the local build header template:
+Sign in to the GitHub account with access to this repository and clone it with `gh repo clone OWNER/REPOSITORY` or `git clone` using its GitHub URL. From the repository root, enable the local push guard on each clone:
 
 ```powershell
 git config --local core.hooksPath .githooks
-if (-not (Test-Path include\watch_config.h)) {
-    Copy-Item include\watch_config.h.example include\watch_config.h
-}
 python tools/project.py status
-python tools/project.py doctor
 ```
 
-The `.githooks/pre-push` guard rejects accidental direct pushes to an existing `main` branch so day-to-day changes flow through pull requests.
+The project generator enables this guard for the new project's first checkout. The guard allows the first push that creates `main` and rejects subsequent direct pushes to it. Each new clone needs its own Git configuration. If the clone already uses a custom hooks path, integrate the `pre-push` check into that hook before changing the path.
 
 ## Make and merge a change
 
-1. In a clean working tree, run `git fetch origin` and start a new branch from `origin/main`, for example `git switch -c feat/add-station-preset origin/main`. Give each task its own branch.
-2. Commit the work on that branch, run `python tools/security_audit.py` and `python tools/project.py verify`, and push with `git push -u origin HEAD`.
-3. Open a pull request into `main`. Describe the change and link its requirement IDs and test evidence. Review the diff and merge through GitHub once `merge-ready` passes.
+1. In a clean working tree, run `git fetch origin` and start a new branch from `origin/main`, for example `git switch -c codex/add-lap-timing origin/main`. Give each task its own branch. A separate Git worktree can hold another branch when working in parallel on one computer.
+2. Commit the work on that branch and push it with `git push -u origin HEAD`. From another computer, fetch and check out the same remote branch before continuing that task. Coordinate edits when two people or sessions work on the same branch.
+3. Open a pull request into `main`. Describe the change and link its requirement IDs and test evidence. Review the diff, address conflicts or failures, and merge through GitHub once `merge-ready` passes. The check covers the starter and all module jobs.
 4. After the merge, switch to `main` and run `git pull --ff-only`. Start the next change from the updated `origin/main`.
 
-## Publish a release
+## Configure a GitHub repository
 
-Release creation uses annotated SemVer tags (`vX.Y.Z`) matching `CHANGELOG.md`, `tools/branding.json`, and `README.md`. See [05. Go-Live/RELEASE.md](../05.%20Go-Live/RELEASE.md) and `.github/workflows/release.yml`.
+When the repository supports branch protection or rulesets, target `main`, require a pull request and the `merge-ready` status check, block force pushes and deletion, and include administrators in the rule. On a single-account project, choose zero mandatory approvals until another reviewer is available. Review the diff before merging.
+
+If GitHub reports that protection is unavailable for the current private repository, the local guard applies in configured clones and the PR check still reports results. GitHub does not enforce the PR requirement on other clients in that case. Set up the server rule when private protection is available or when the project is intentionally made public.
