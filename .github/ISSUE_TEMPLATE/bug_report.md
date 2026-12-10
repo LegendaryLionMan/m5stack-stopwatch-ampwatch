@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Report a firmware, streaming, UI, or provisioning defect in AMP Watch
+about: Report a firmware, native preview, companion, or template defect
 title: "[Bug]: "
 labels: bug
 ---
@@ -9,10 +9,10 @@ labels: bug
 A clear description of the symptom.
 
 ## Environment
-- Commit / release tag / branch:
+- Commit / branch:
 - C152 board revision (if hardware):
-- PlatformIO profile (`m5stack-stopwatch`, `m5stack-stopwatch-bench`, `native`):
-- Host OS & browser (if owner card / Web Serial):
+- PlatformIO profile (`m5stack-stopwatch`, `lvgl`, `power`, `setup`, `setup-ap`, `native`):
+- Host OS & browser (if companion/owner card):
 
 ## Reproduction steps
 1. ...
@@ -21,4 +21,4 @@ A clear description of the symptom.
 ## Expected vs. observed behavior
 
 ## Logs / evidence
-Paste serial output (`@JSON` status / ring log), `python tools/project.py doctor` output, or failing test logs (redact any Wi-Fi credentials or setup keys).
+Paste serial output, `python tools/project.py doctor` output, or failing test logs (redact any Wi-Fi credentials or setup keys).

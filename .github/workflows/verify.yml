@@ -14,17 +14,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Security audit & repository hygiene
+      - name: Security audit, repository hygiene & host tests
         run: |
           python tools/security_audit.py
           python tools/project.py check
+          python tools/project.py version --offline
+          python -B -m unittest discover -s "03. Testing/host"
       - name: Install PlatformIO & run doctor
         run: |
-          python -m pip install platformio
+          python -m pip install platformio==6.2.0
           python tools/project.py doctor
       - name: Build ESP32-S3 production & bench firmware
         run: |

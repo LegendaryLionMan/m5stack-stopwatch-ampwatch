@@ -23,6 +23,7 @@ concurrency:
 
 jobs:
   build-pages:
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

@@ -23,5 +23,19 @@
     }
   ],
   "version": "1.1.0",
-  "dial_image": "qa_screenshots/01_amp_live.png"
+  "dial_image": "qa_screenshots/01_amp_live.png",
+  "github": {
+    "description": "AMP Watch - Winamp-inspired Wi-Fi Web Radio wearable for M5Stack StopWatch (ESP32-S3R8)",
+    "topics": [
+      "esp32-s3",
+      "lvgl",
+      "m5stack",
+      "m5stack-stopwatch",
+      "platformio",
+      "smartwatch",
+      "webradio",
+      "winamp"
+    ],
+    "homepage": "https://legendarylionman.github.io/m5stack-stopwatch-ampwatch/"
+  }
 }

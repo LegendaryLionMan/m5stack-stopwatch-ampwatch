@@ -5,9 +5,9 @@
 | Check | Result and evidence |
 |---|---|
 | `python tools/project.py doctor` & `security_audit.py` | |
-| Native QA (`tools/qa_native.ps1`) & visual checks | |
-| ESP32 firmware builds (`m5stack-stopwatch` & `-bench`) | |
-| C152 device and user acceptance | |
+| Native tests, host hygiene & preview | |
+| Firmware compile | |
+| Device and user acceptance | |
 
 ## Documentation, skill parity, and known gaps
 

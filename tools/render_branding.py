@@ -1,10 +1,11 @@
-"""tools/render_branding.py — Generate 1120x360 @ 2x (2240x720) 04. Documentation/header-banner.png.
+"""tools/render_branding.py — Generate 1120x360 @ 2x 04. Documentation/header-banner.png.
 
-Renders a crisp dark-midnight & glowing-gold/green hero banner featuring the real
-468x468 AMP Watch Winamp bezel PNG (`qa_screenshots/01_amp_live.png`) inside a
-StopWatch C152 round chassis on the right.
+Renders a crisp, deterministic dark-midnight & glowing-gold hero banner with an
+authentic round 468x468 M5Stack StopWatch C152 dial on the right matching
+``02. Implementation/firmware/src/modules/display_view.cpp``.
 
-Uses Playwright when available and falls back to headless Chrome or Edge.
+Uses Python Playwright when available and falls back to headless Chrome/Edge
+via ``check_owner_card.browser_path()``.
 """
 from __future__ import annotations
 
@@ -12,36 +13,45 @@ import argparse
 import base64
 import html
 import json
-import os
 from pathlib import Path
-import shutil
 import subprocess
+import sys
 import tempfile
 from typing import Any
 
-ROOT = Path(__file__).resolve().parent.parent
+TOOLS_DIR = Path(__file__).resolve().parent
+if str(TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(TOOLS_DIR))
+
+ROOT = TOOLS_DIR.parent
 DEFAULT_CONFIG_PATH = ROOT / "tools" / "branding.json"
 DEFAULT_OUT_PATH = ROOT / "04. Documentation" / "header-banner.png"
 
 
 def default_branding_config() -> dict[str, Any]:
     return {
-        "eyebrow": "M5STACK STOPWATCH C152 · ESP32-S3R8 · WINAMP BASE-2.91",
-        "title_white": "AMP",
-        "title_gold": "WATCH",
-        "subtitle": "Pure Wi-Fi Web Radio Wearable",
+        "eyebrow": "M5STACK STOPWATCH C152 · ESP32-S3R8 · HARNESS-AGNOSTIC",
+        "title_white": "STOPWATCH",
+        "title_gold": "BOILERPLATE",
+        "subtitle": "Starter Firmware, LVGL 9.6 Preview & Offline Setup Companion",
         "description": (
-            "46+46 Bass/Treble bezel bars, 1/3 s bitmap marquee, 256 KiB OPI PSRAM "
-            "dual-task streaming, 4-preset EQ, and zero-CDN USB/SoftAP control."
+            "Portable C++20 timer core, M5GFX + LVGL 9.6 468×468 AMOLED dial, "
+            "power telemetry, Web Serial & hotspot companion, and tidy multi-agent CI."
         ),
         "pills": [
-            {"label": "468×468 AMOLED", "tone": "sky"},
-            {"label": "MP3 / AAC · ESP32-S3", "tone": "teal"},
-            {"label": "256 KiB PSRAM Ring", "tone": "mint"},
-            {"label": "v1.1.0 · MIT", "tone": "gold"},
+            {"label": "468×468 Round AMOLED", "tone": "sky"},
+            {"label": "LVGL 9.6 + M5GFX", "tone": "teal"},
+            {"label": "USB & Hotspot Setup", "tone": "mint"},
+            {"label": "v1.2.0 · MIT", "tone": "gold"},
         ],
-        "version": "1.1.0",
-        "dial_image": "qa_screenshots/01_amp_live.png",
+        "version": "1.2.0",
+        "dial": {
+            "heading": "STOPWATCH",
+            "time": "00:12.4",
+            "status": "RUNNING",
+            "primary_btn": "A  Start",
+            "secondary_btn": "B  Reset",
+        },
     }
 
 
@@ -54,47 +64,65 @@ def load_branding_config(config_path: Path = DEFAULT_CONFIG_PATH) -> dict[str, A
     return base
 
 
-def browser_path() -> str:
-    candidates = [
-        os.environ.get("STOPWATCH_CHROME"),
-        *(shutil.which(name) for name in (
-            "google-chrome", "chromium", "chromium-browser", "microsoft-edge", "chrome",
-        )),
-        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    ]
-    for name in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
-        if folder := os.environ.get(name):
-            candidates.extend(str(Path(folder) / vendor_path) for vendor_path in (
-                "Google/Chrome/Application/chrome.exe",
-                "Microsoft/Edge/Application/msedge.exe",
-            ))
-    for candidate in candidates:
-        if candidate and Path(candidate).is_file():
-            return candidate
-    raise ValueError("Install Chrome/Edge/Chromium, or set STOPWATCH_CHROME to its executable.")
-
-
-def _dial_data_uri(cfg: dict[str, Any]) -> str:
-    rel = str(cfg.get("dial_image", "qa_screenshots/01_amp_live.png"))
-    img_path = (ROOT / rel).resolve()
+def _dial_data_uri(cfg: dict[str, Any], *, base_dir: Path = ROOT) -> str:
+    rel = str(cfg.get("dial_image") or "").strip()
+    img_path = Path(rel)
+    if not img_path.is_absolute():
+        img_path = (Path(base_dir) / img_path).resolve()
     if not img_path.is_file():
         raise FileNotFoundError(f"Dial image not found: {img_path}")
+    suffix = img_path.suffix.lower()
+    mime = "image/jpeg" if suffix in {".jpg", ".jpeg"} else ("image/webp" if suffix == ".webp" else "image/png")
     encoded = base64.b64encode(img_path.read_bytes()).decode("ascii")
-    return f"data:image/png;base64,{encoded}"
+    return f"data:{mime};base64,{encoded}"
 
 
-def build_banner_html(cfg: dict[str, Any]) -> str:
+def _base_dir_for_config(config_path: Path) -> Path:
+    resolved = config_path.resolve()
+    if resolved.parent.name == "tools":
+        return resolved.parent.parent
+    return resolved.parent
+
+
+def build_banner_html(cfg: dict[str, Any], *, base_dir: Path = ROOT) -> str:
     eyebrow = html.escape(str(cfg.get("eyebrow", "")))
-    title_white = html.escape(str(cfg.get("title_white", "AMP")))
+    title_white = html.escape(str(cfg.get("title_white", "STOPWATCH")))
     title_gold = html.escape(str(cfg.get("title_gold", "")))
     subtitle = html.escape(str(cfg.get("subtitle", "")))
     desc = html.escape(str(cfg.get("description", "")))
-    dial_src = _dial_data_uri(cfg)
+
+    dial = cfg.get("dial") or {}
+    dial_heading = html.escape(str(dial.get("heading", "STOPWATCH")))
+    dial_time = html.escape(str(dial.get("time", "00:12.4")))
+    dial_status = html.escape(str(dial.get("status", "RUNNING")))
+    dial_primary = html.escape(str(dial.get("primary_btn", "A  Start")))
+    dial_secondary = html.escape(str(dial.get("secondary_btn", "B  Reset")))
+    is_paused = dial_status.strip().upper() == "PAUSED"
+    status_color = "#a4a9ad" if is_paused else "#c8f690"
+
+    dial_image_rel = str(cfg.get("dial_image") or "").strip()
+    if dial_image_rel:
+        dial_src = _dial_data_uri(cfg, base_dir=base_dir)
+        dial_alt = html.escape(f"{cfg.get('title_white', '')} {cfg.get('title_gold', '')}".strip() or "Watch Dial")
+        dial_inner_html = (
+            '<div class="dial-wrap">\n'
+            f'          <img class="dial-img" src="{dial_src}" alt="{dial_alt}">\n'
+            "        </div>"
+        )
+    else:
+        dial_inner_html = f"""<div class="watch-scale">
+          <div class="watch-face">
+            <div class="watch-heading">{dial_heading}</div>
+            <div class="watch-time">{dial_time}</div>
+            <div class="watch-status">{dial_status}</div>
+            <div class="watch-btn primary">{dial_primary}</div>
+            <div class="watch-btn secondary">{dial_secondary}</div>
+          </div>
+        </div>"""
 
     pills = cfg.get("pills") or []
     pill_html = "\n".join(
-        f'<span class="pill {html.escape(str(p.get("tone", "sky")))}">'
-        f'{html.escape(str(p.get("label", "")))}</span>'
+        f'<span class="pill {html.escape(str(p.get("tone", "sky")))}">{html.escape(str(p.get("label", "")))}</span>'
         for p in pills[:4]
     )
 
@@ -103,7 +131,7 @@ def build_banner_html(cfg: dict[str, Any]) -> str:
         title_html += f' <span class="gold">{title_gold}</span>'
 
     title_len = len(str(cfg.get("title_white", ""))) + len(str(cfg.get("title_gold", "")))
-    title_size = 54 if title_len <= 14 else (46 if title_len <= 22 else 38)
+    title_size = 50 if title_len <= 20 else (44 if title_len <= 26 else 36)
 
     return f"""<!doctype html>
 <html lang="en">
@@ -116,18 +144,19 @@ def build_banner_html(cfg: dict[str, Any]) -> str:
     height: 360px;
     overflow: hidden;
     background: #070b16;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, sans-serif;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    color: #f8fafc;
   }}
   .banner {{
     position: relative;
     width: 1120px;
     height: 360px;
-    border-radius: 20px;
+    border-radius: 18px;
     overflow: hidden;
     background:
-      radial-gradient(circle at 81% 50%, rgba(0, 255, 59, 0.16) 0%, rgba(240, 197, 60, 0.12) 34%, transparent 62%),
-      radial-gradient(circle at 12% 88%, rgba(0, 255, 59, 0.10) 0%, transparent 48%),
-      linear-gradient(135deg, #070b16 0%, #0d162c 56%, #11182d 100%);
+      radial-gradient(circle at 82% 50%, rgba(240, 197, 60, 0.16) 0%, rgba(56, 189, 248, 0.13) 34%, transparent 62%),
+      radial-gradient(circle at 12% 88%, rgba(200, 246, 144, 0.11) 0%, transparent 50%),
+      linear-gradient(135deg, #080d1a 0%, #0e1730 56%, #131634 100%);
     border: 1.5px solid rgba(148, 163, 184, 0.24);
     display: flex;
     align-items: center;
@@ -153,7 +182,7 @@ def build_banner_html(cfg: dict[str, Any]) -> str:
     font-weight: 800;
     letter-spacing: 2.1px;
     text-transform: uppercase;
-    color: #5eead4;
+    color: #7dd3fc;
     margin-bottom: 10px;
   }}
   .title {{
@@ -168,7 +197,7 @@ def build_banner_html(cfg: dict[str, Any]) -> str:
   .title .gold {{
     color: #f0c53c;
     font-style: italic;
-    text-shadow: 0 0 28px rgba(240, 197, 60, 0.36);
+    text-shadow: 0 0 28px rgba(240, 197, 60, 0.34);
   }}
   .subtitle {{
     font-size: 19px;
@@ -199,9 +228,10 @@ def build_banner_html(cfg: dict[str, Any]) -> str:
   }}
   .pill.sky  {{ color: #7dd3fc; border-color: rgba(56, 189, 248, 0.55); background: rgba(14, 116, 144, 0.22); }}
   .pill.teal {{ color: #5eead4; border-color: rgba(45, 212, 191, 0.55); background: rgba(17, 94, 89, 0.24); }}
-  .pill.mint {{ color: #86efac; border-color: rgba(74, 222, 128, 0.62); background: rgba(20, 83, 45, 0.28); }}
-  .pill.gold {{ color: #fde047; border-color: rgba(250, 204, 21, 0.64); background: rgba(113, 63, 18, 0.30); }}
+  .pill.mint {{ color: #86efac; border-color: rgba(74, 222, 128, 0.55); background: rgba(20, 83, 45, 0.24); }}
+  .pill.gold {{ color: #fde047; border-color: rgba(250, 204, 21, 0.62); background: rgba(113, 63, 18, 0.28); }}
 
+  /* Right visual: Authentic 468x468 StopWatch C152 dial scaled crisply into a dark bezel */
   .right {{
     position: relative;
     z-index: 2;
@@ -217,12 +247,12 @@ def build_banner_html(cfg: dict[str, Any]) -> str:
     width: 312px;
     height: 312px;
     border-radius: 50%;
-    background: linear-gradient(155deg, #1f293d 0%, #080c15 65%, #161d2e 100%);
-    border: 2.5px solid rgba(74, 222, 128, 0.42);
+    background: linear-gradient(155deg, #1b2538 0%, #090d16 65%, #161d2e 100%);
+    border: 2.5px solid rgba(56, 189, 248, 0.45);
     box-shadow:
-      0 22px 46px rgba(0, 0, 0, 0.78),
-      0 0 42px rgba(0, 255, 59, 0.18),
-      inset 0 0 0 4px rgba(240, 197, 60, 0.24);
+      0 22px 46px rgba(0, 0, 0, 0.72),
+      0 0 38px rgba(240, 197, 60, 0.18),
+      inset 0 0 0 4px rgba(240, 197, 60, 0.22);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -232,11 +262,90 @@ def build_banner_html(cfg: dict[str, Any]) -> str:
     width: 12px;
     height: 40px;
     border-radius: 4px;
-    background: linear-gradient(180deg, #475569, #1e293b);
-    border: 1px solid rgba(148, 163, 184, 0.42);
+    background: linear-gradient(180deg, #334155, #1e293b);
+    border: 1px solid rgba(148, 163, 184, 0.38);
   }}
   .bezel-lug.left {{ left: -8px; top: 50%; transform: translateY(-50%); }}
   .bezel-lug.right {{ right: -8px; top: 50%; transform: translateY(-50%); }}
+  .watch-scale {{
+    width: 468px;
+    height: 468px;
+    transform: scale(0.615);
+    transform-origin: center center;
+    flex-shrink: 0;
+  }}
+  .watch-face {{
+    position: relative;
+    width: 464px;
+    height: 464px;
+    margin: 2px;
+    border-radius: 50%;
+    background: #101418;
+    border: 2px solid #2c343a;
+    overflow: hidden;
+  }}
+  .watch-heading {{
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(50% - 131px);
+    transform: translateY(-50%);
+    text-align: center;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 3px;
+    color: #a4a9ad;
+  }}
+  .watch-time {{
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(50% - 33px);
+    transform: translateY(-50%);
+    text-align: center;
+    font-family: 'Segoe UI', 'Liberation Sans', system-ui, sans-serif;
+    font-size: 56px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    font-variant-numeric: tabular-nums;
+    color: #f4f4ed;
+  }}
+  .watch-status {{
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(50% + 19px);
+    transform: translateY(-50%);
+    text-align: center;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: {status_color};
+  }}
+  .watch-btn {{
+    position: absolute;
+    top: calc(50% + 103px);
+    transform: translate(-50%, -50%);
+    width: 136px;
+    height: 56px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    font-weight: 700;
+    white-space: pre;
+  }}
+  .watch-btn.primary {{
+    left: calc(50% - 75px);
+    background: #c8f690;
+    color: #172013;
+  }}
+  .watch-btn.secondary {{
+    left: calc(50% + 75px);
+    background: #2b333a;
+    color: #f4f4ed;
+  }}
   .dial-wrap {{
     width: 288px;
     height: 288px;
@@ -272,9 +381,7 @@ def build_banner_html(cfg: dict[str, Any]) -> str:
       <div class="bezel">
         <div class="bezel-lug left"></div>
         <div class="bezel-lug right"></div>
-        <div class="dial-wrap">
-          <img class="dial-img" src="{dial_src}" alt="AMP Watch Dial">
-        </div>
+        {dial_inner_html}
       </div>
     </div>
   </div>
@@ -283,7 +390,9 @@ def build_banner_html(cfg: dict[str, Any]) -> str:
 """
 
 
-def _render_with_playwright(html_content: str, out_path: Path) -> bool:
+def _render_with_playwright(
+    html_content: str, out_path: Path, *, width: int = 1120, height: int = 360, scale: int = 2
+) -> bool:
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
@@ -292,7 +401,7 @@ def _render_with_playwright(html_content: str, out_path: Path) -> bool:
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch()
-            page = browser.new_page(viewport={"width": 1120, "height": 360}, device_scale_factor=2)
+            page = browser.new_page(viewport={"width": width, "height": height}, device_scale_factor=scale)
             page.set_content(html_content, wait_until="load")
             page.wait_for_timeout(150)
             page.screenshot(path=str(out_path))
@@ -302,9 +411,12 @@ def _render_with_playwright(html_content: str, out_path: Path) -> bool:
         return False
 
 
-def _render_with_chromium_cli(html_content: str, out_path: Path) -> None:
-    chrome = browser_path()
-    with tempfile.TemporaryDirectory(prefix="ampwatch-banner-") as temp:
+def _render_with_chromium_cli(
+    html_content: str, out_path: Path, *, width: int = 1120, height: int = 360, scale: int = 2
+) -> None:
+    check_owner_card = __import__("check_owner_card")
+    chrome = check_owner_card.browser_path()
+    with tempfile.TemporaryDirectory(prefix="stopwatch-banner-") as temp:
         directory = Path(temp)
         page_file = directory / "banner.html"
         page_file.write_text(html_content, encoding="utf-8")
@@ -315,8 +427,8 @@ def _render_with_chromium_cli(html_content: str, out_path: Path) -> None:
                 "--disable-gpu",
                 "--disable-background-networking",
                 f"--user-data-dir={directory / 'profile'}",
-                "--window-size=1120,360",
-                "--force-device-scale-factor=2",
+                f"--window-size={width},{height}",
+                f"--force-device-scale-factor={scale}",
                 "--hide-scrollbars",
                 f"--screenshot={out_path}",
                 page_file.as_uri(),
@@ -327,6 +439,35 @@ def _render_with_chromium_cli(html_content: str, out_path: Path) -> None:
         )
     if not out_path.is_file() or out_path.stat().st_size == 0:
         raise ValueError(f"Headless browser did not produce banner image at {out_path}")
+
+
+def build_social_preview_html(cfg: dict[str, Any], *, base_dir: Path = ROOT) -> str:
+    """Wrap the 1120x360 hero banner inside a 1280x640 OpenGraph frame."""
+    banner_html = build_banner_html(cfg, base_dir=base_dir)
+    style_patch = """
+  html, body { width: 1280px !important; height: 640px !important; background: #050811 !important;
+               display: flex; align-items: center; justify-content: center; padding: 0; }
+  .banner { flex-shrink: 0 !important; box-shadow: 0 32px 80px rgba(0, 0, 0, 0.78), 0 0 60px rgba(240, 197, 60, 0.14); }
+"""
+    return banner_html.replace("</style>", style_patch + "</style>")
+
+
+def render_social_preview(
+    *,
+    config_path: Path = DEFAULT_CONFIG_PATH,
+    out_path: Path,
+    overrides: dict[str, Any] | None = None,
+) -> Path:
+    cfg = load_branding_config(config_path)
+    if overrides:
+        for key, value in overrides.items():
+            if value is not None:
+                cfg[key] = value
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    html_content = build_social_preview_html(cfg, base_dir=_base_dir_for_config(config_path))
+    if not _render_with_playwright(html_content, out_path, width=1280, height=640, scale=1):
+        _render_with_chromium_cli(html_content, out_path, width=1280, height=640, scale=1)
+    return out_path
 
 
 def render_banner(
@@ -341,16 +482,22 @@ def render_banner(
             if value is not None:
                 cfg[key] = value
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    html_content = build_banner_html(cfg)
+    html_content = build_banner_html(cfg, base_dir=_base_dir_for_config(config_path))
     if not _render_with_playwright(html_content, out_path):
         _render_with_chromium_cli(html_content, out_path)
     return out_path
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Render 1120x360 @ 2x (2240x720) 04. Documentation/header-banner.png")
+    parser = argparse.ArgumentParser(description="Render 1120x360 @ 2x 04. Documentation/header-banner.png")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG_PATH)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT_PATH)
+    parser.add_argument(
+        "--social-preview",
+        type=Path,
+        default=None,
+        help="Optional output path for a 1280x640 GitHub OpenGraph social-preview PNG (e.g. .tmp/social-preview.png).",
+    )
     parser.add_argument("--eyebrow", default=None)
     parser.add_argument("--title-white", default=None)
     parser.add_argument("--title-gold", default=None)
@@ -367,6 +514,10 @@ def main(argv: list[str] | None = None) -> int:
         "description": args.desc,
         "version": args.version,
     }
+    if args.social_preview is not None:
+        out = render_social_preview(config_path=args.config, out_path=args.social_preview, overrides=overrides)
+        print(f"Rendered 1280x640 social preview {out} ({out.stat().st_size:,} bytes)")
+        return 0
     out = render_banner(config_path=args.config, out_path=args.out, overrides=overrides)
     print(f"Rendered {out} ({out.stat().st_size:,} bytes)")
     return 0
