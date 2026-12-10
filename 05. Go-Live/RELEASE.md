@@ -1,46 +1,24 @@
-# GitHub and release checklist — AMP Watch (`m5stack-stopwatch-ampwatch`)
+# GitHub and release checklist
 
 ## Repository setup
 
-- [x] Confirm repository name (`m5stack-stopwatch-ampwatch`), owner (`LegendaryLionMan`), default branch (`main`), and visibility (`PUBLIC`).
-- [x] Review tracked files, gitignored `include/watch_config.h`, `python tools/security_audit.py` (`0` findings), and `.agents/skills/` ↔ `.github/skills/` parity.
-- [x] Confirm MIT [LICENSE](../LICENSE) and keep [SECURITY.md](../SECURITY.md), `CLAUDE.md`, `GEMINI.md`, and `.github/copilot-instructions.md` synced.
-- [ ] Enable `.githooks/pre-push` locally (`git config --local core.hooksPath .githooks`) and follow [04. Documentation/GIT-WORKFLOW.md](../04.%20Documentation/GIT-WORKFLOW.md).
+- [ ] Confirm the Git author, default branch, repository name, owner, and visibility.
+- [ ] Review tracked files, local config exclusions, `python tools/security_audit.py` (0 findings), and `.agents/skills/` ↔ `.github/skills/` parity.
+- [ ] Confirm the license: default `LICENSE` is MIT; if the project uses another license or third-party notices, explicitly state it and replace `LICENSE` before public distribution.
+- [ ] Attach the selected GitHub remote, verify visibility and push targets, and use the [Git workflow](../04.%20Documentation/GIT-WORKFLOW.md). When available, protect `main` by requiring a pull request and the `merge-ready` check.
+- [ ] Open a PR with requirement IDs, verification evidence, known gaps, and documentation changes.
 
-## Release process (SemVer tags + packaged firmware)
+## Firmware distribution
 
-1. Choose and record the SemVer version (`vX.Y.Z`, defaulting to `+1` patch unless adding features or breaking changes).
-2. Sync the version across:
-   - `tools/branding.json` (`"version"` + gold pill `"vX.Y.Z · MIT"`)
-   - `04. Documentation/header-banner.png` (`python tools/render_branding.py`)
-   - `README.md` (release badge `release-vX.Y.Z-` and tag link `/releases/tag/vX.Y.Z`)
-   - `CHANGELOG.md` (dated `## [vX.Y.Z] - YYYY-MM-DD` section)
-   - `03. Testing/TESTING.md` & `03. Testing/BUG_REPORT.md` (confirm `0` open findings)
-3. Verify locally before tagging:
-   ```powershell
-   python tools/security_audit.py
-   python tools/project.py doctor
-   python tools/project.py verify
-   ```
-4. Package firmware artifacts (`bootloader.bin` @ `0x0`, `partitions.bin` @ `0x8000`, `boot_app0.bin` @ `0xe000`, `firmware.bin` @ `0x10000` -> `ampwatch-vX.Y.Z-factory.bin` + `ampwatch-vX.Y.Z-firmware.bin` + `quick-reference.html` + `SHA256SUMS.txt`):
-   ```powershell
-   python tools/release_package.py --version vX.Y.Z
-   ```
-5. Commit and push `main`, then create and push an annotated SemVer tag:
-   ```powershell
-   git tag -a vX.Y.Z -m "AMP Watch vX.Y.Z"
-   git push origin vX.Y.Z
-   ```
-   Pushing `v*.*.*` triggers `.github/workflows/release.yml`, or publish manually with `gh release create vX.Y.Z ...`.
+- [ ] Record the commit, PlatformIO environment, board revisions tested, and verification results.
+- [ ] Confirm cold boot, input, upload recovery, and any power or data migration behavior required for this release.
+- [ ] Verify the HTML quick reference matches the shipped controls, firmware capabilities, and setup instructions (TPL-003).
+- [ ] Verify packaged owner artwork belongs to this product and its labels match the current controls. Review an offline print from the release checkout.
+- [ ] For any optional profile in the release, log its source and dependency versions, the fresh-project build, relevant browser or fixture results, and physical acceptance evidence. Mark profiles with outstanding physical checks as pending.
+- [ ] Choose and record the SemVer version (`vX.Y.Z`, defaulting to `+1` patch unless a minor/major jump is chosen), sync `tools/branding.json` + regenerate `04. Documentation/header-banner.png` (`python tools/render_branding.py`), refresh `qa_screenshots/` (`python tools/qa_capture.py`, replacing `01..03` with authentic LVGL captures via `--lvgl-dir` when available), update `README.md` release badge/link, and update [`CHANGELOG.md`](../CHANGELOG.md) (including `### Upgrade notes for derived projects` on the boilerplate).
+- [ ] Describe install and rollback steps, including partition or persisted-data implications if relevant.
+- [ ] Sync GitHub metadata (`python tools/project.py sync-github --protect-main --enable-discussions --enable-codeql`) from `tools/branding.json`, enable GitHub Pages (if shipping a web companion), and optionally upload `.tmp/social-preview.png` (`python tools/render_branding.py --social-preview .tmp/social-preview.png`) in GitHub Repository Settings.
+- [ ] Prepare merged flashable firmware artifacts + `SHA256SUMS.txt` (`python tools/release_package.py --version vX.Y.Z --all` or via `.github/workflows/release.yml` on `v*` tag push) and record checksums and any flashing offsets required by the chosen method.
+- [ ] Push `main` and annotated tag `git tag -a vX.Y.Z -m "Release vX.Y.Z"`, publish via `gh release create vX.Y.Z` (attaching verified firmware artifacts if applicable), and record the tag, release URL, and artifact names.
 
-## Flash & rollback
-
-- **Fresh or full factory flash (`16 MB`, `QIO @ 80 MHz`)**:
-  ```powershell
-  esptool.py --chip esp32s3 --port COM3 --baud 921600 write_flash 0x0 ampwatch-vX.Y.Z-factory.bin
-  ```
-- **App-only update (`0x10000`, preserves NVS `radio_cfg` / `radio_boot`)**:
-  ```powershell
-  esptool.py --chip esp32s3 --port COM3 --baud 921600 write_flash 0x10000 ampwatch-vX.Y.Z-firmware.bin
-  ```
-- **Rollback**: Re-flash the previous release's `*-firmware.bin` at `0x10000` (or `*-factory.bin` at `0x0`); `load_watch_config()` handles backward-compatible `radio_cfg` keys without erasing user stations.
+The GitHub workflow runs on pull requests to `main` and on updates to `main`. Release packaging and publishing are separate tasks.

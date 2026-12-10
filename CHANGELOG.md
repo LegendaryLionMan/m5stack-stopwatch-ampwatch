@@ -7,7 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Changed
-- Upgraded managed boilerplate tools, host tests, skills, and `.githooks/pre-push` to [`v1.5.0`](https://github.com/LegendaryLionMan/legendarylionman-m5stack-stopwatch-boilerplate/releases/tag/v1.5.0) (guaranteed online `origin/main` / boilerplate / `in-work` checks in `project.py status` & `doctor`, pre-push stale-branch guard, and `security_audit.py` CodeQL taint fix).
+- Upgraded managed boilerplate tools, host tests, skills, and `.githooks/pre-push` to [`v1.6.0`](https://github.com/LegendaryLionMan/legendarylionman-m5stack-stopwatch-boilerplate/releases/tag/v1.6.0), pinned `platformio.ini` dependencies (`@0.3.0` / `@9.6.0` / `@7.4.3`) with `tools/lvgl_sdl_flags.py`, fixed `.github/workflows/release.yml` + cross-platform SDL2 `verify.yml` / `tools/qa_native.ps1`, removed duplicate `project-layout.yml` and superseded duplicate skills, and synced GitHub CodeQL & branch cleanup settings.
 
 ## [v1.1.0] - 2026-12-09
 
