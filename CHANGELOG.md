@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+- Upgraded managed boilerplate tools, host tests, skills, and `.githooks/pre-push` to [`v1.5.0`](https://github.com/LegendaryLionMan/legendarylionman-m5stack-stopwatch-boilerplate/releases/tag/v1.5.0) (guaranteed online `origin/main` / boilerplate / `in-work` checks in `project.py status` & `doctor`, pre-push stale-branch guard, and `security_audit.py` CodeQL taint fix).
+
 ## [v1.1.0] - 2026-12-09
 
 ### Added

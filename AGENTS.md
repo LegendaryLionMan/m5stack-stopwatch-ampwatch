@@ -42,4 +42,4 @@ Built from the `m5stack-stopwatch-casio` hardware starter and aligned to `m5stac
 
 ## Project workflow
 
-Start with `python tools/project.py status` and the [stopwatch-project skill](.agents/skills/stopwatch-project/SKILL.md). Use the [requirements](00.%20Requirements/REQUIREMENTS.md) and [test matrix](03.%20Testing/TESTING.md) for decisions and evidence. Keep [BUG_REPORT.md](03.%20Testing/BUG_REPORT.md) current during debug sessions.
+Start with `python tools/project.py status` and `python tools/project.py doctor` — both automatically check online `origin/main` freshness, upstream boilerplate releases, and GitHub `in-work` locks (`git config --local core.hooksPath .githooks` also blocks pushes behind online `origin/main`). Pull/rebase first if behind `origin/main`, use the [stopwatch-project skill](.agents/skills/stopwatch-project/SKILL.md), and rely on the [requirements](00.%20Requirements/REQUIREMENTS.md) and [test matrix](03.%20Testing/TESTING.md) for decisions and evidence. Keep [BUG_REPORT.md](03.%20Testing/BUG_REPORT.md) current during debug sessions.
