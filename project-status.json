@@ -3,11 +3,11 @@
   "kind": "project",
   "stage": "05",
   "focus": "Ready for v1.1.0 release distribution, CI verification, and subjective wrist playback validation.",
-  "template_revision": "f606dcd06389711eaa1d6cba12eda1c5039d2bb7",
+  "template_revision": "f6b683b25e7c0b6a45ee9b09040a4fe21a705d37",
   "boilerplate": {
     "repo": "LegendaryLionMan/legendarylionman-m5stack-stopwatch-boilerplate",
-    "version": "1.5.0",
-    "revision": "f606dcd06389711eaa1d6cba12eda1c5039d2bb7",
+    "version": "1.6.0",
+    "revision": "f6b683b25e7c0b6a45ee9b09040a4fe21a705d37",
     "synced_at": "2026-12-10"
   },
   "quick_reference": "quick-reference.html",
