@@ -17,3 +17,23 @@ sim_save.json
 sim_save_backup.json
 watch_face.bmp
 environment.yml
+
+# --- StopWatch Security & Runtime Defaults (v1.7.2) ---
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+*service-account*.json
+secrets.json
+.pypirc
+.npmrc
+id_rsa
+id_ed25519
+watch_config.h
+secrets.h
+.venv/
+*.bin
+*.elf
+*.uf2
+node_modules/
