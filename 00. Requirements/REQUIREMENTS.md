@@ -8,3 +8,8 @@
 | AMP-004 | Preserve safe C152 display, USB and battery behavior. | Verify cold boot, display, USB telemetry, idle and battery wake. The watch must stay awake enough for active playback. |
 | AMP-005 | Handle unavailable PSRAM audio storage safely. | The 24 KiB fallback uses its real capacity. If no buffer can be allocated, the radio reports a buffer error and remains stopped. |
 | AMP-006 | Provide a printable guide and the owner setup hub. | The [HTML card](../quick-reference.html) works offline for instructions and matches the supported live transports. |
+
+## VIS-001 · Identify the main display
+
+The README and offline owner card must describe the same numbered features from one 468 × 468 capture.
+The legend remains readable on a phone. The owner card prints on one page.

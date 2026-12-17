@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- Generate the numbered README and offline card from one dial capture. Check visual drift, printed output and accessible tap targets in CI.
+- Keep the live radio dial and show the player guide before the gallery.
+
 ## [v1.2.2] - 2026-12-23
 
 ### Changed
