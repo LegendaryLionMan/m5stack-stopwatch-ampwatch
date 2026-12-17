@@ -18,11 +18,11 @@
       "tone": "mint"
     },
     {
-      "label": "v1.2.0 · MIT",
+      "label": "v1.2.1 · MIT",
       "tone": "gold"
     }
   ],
-  "version": "1.2.0",
+  "version": "1.2.1",
   "dial_image": "qa_screenshots/01_amp_live.png",
   "github": {
     "description": "AMP Watch - Winamp-inspired Wi-Fi Web Radio wearable for M5Stack StopWatch (ESP32-S3R8)",
