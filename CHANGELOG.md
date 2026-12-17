@@ -5,6 +5,7 @@ All notable changes to **AMP Watch for M5Stack StopWatch (`ESP32-S3R8`)** are do
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+- Add optional, release-verified sharing drafts for GitHub, M5Burner, M5Ware, Hackaday and LVGL. Keep distribution manual.
 
 ## [v1.2.3] - 2026-12-23
 

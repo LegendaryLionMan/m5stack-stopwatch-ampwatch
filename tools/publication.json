@@ -1,0 +1,8 @@
+{
+  "title": "AMP Watch",
+  "summary": "A pocket Wi-Fi radio for the M5Stack StopWatch C152 with station presets, a live visualizer and a retro player.",
+  "build": "A pocket radio with no phone in the loop. How much player feedback fits on a circular screen?",
+  "ui": "The LVGL player puts station text, level meters and touch controls on a round AMOLED. The physical buttons handle station selection and playback.",
+  "repository": "LegendaryLionMan/m5stack-stopwatch-ampwatch",
+  "listings": {}
+}
