@@ -43,3 +43,8 @@ Built from the `m5stack-stopwatch-casio` hardware starter and aligned to `legend
 ## Project workflow
 
 Start with `python tools/project.py status` and `python tools/project.py doctor` — both automatically check online `origin/main` freshness, upstream boilerplate releases, and GitHub `in-work` locks (`git config --local core.hooksPath .githooks` also blocks pushes behind online `origin/main`). Pull/rebase first if behind `origin/main`, use the [stopwatch-project skill](.agents/skills/stopwatch-project/SKILL.md), and rely on the [requirements](00.%20Requirements/REQUIREMENTS.md) and [test matrix](03.%20Testing/TESTING.md) for decisions and evidence. Keep [BUG_REPORT.md](03.%20Testing/BUG_REPORT.md) current during debug sessions.
+
+## Boilerplate Documentation & Release Gates
+
+- Follow [`04. Documentation/WRITING-GUIDE.md`](04.%20Documentation/WRITING-GUIDE.md), [`VISUAL-GUIDE.md`](04.%20Documentation/VISUAL-GUIDE.md), and [`GLOSSARY.md`](04.%20Documentation/GLOSSARY.md); run `python tools/check_documentation.py` (blocking) and `--advisory` before commits.
+- Describe PR changes under `## [Unreleased]` in `CHANGELOG.md`; never manually bump versions or push tags in PRs (`auto-release.yml` publishes on merge and `verify.yml` enforces `auto_release.py guard`).
