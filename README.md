@@ -29,6 +29,34 @@
 
 ---
 
+<!-- screen-map:start -->
+## Screen Elements Map
+
+<p align="center">
+  <img src="04.%20Documentation/screen-elements-map.png" width="100%" alt="AMP Watch · Live radio with numbered features listed below">
+</p>
+
+<details>
+<summary>Read the numbered screen guide</summary>
+
+1. **Current view** — The title identifies the player, playlist or system screen.
+2. **Channel and play time** — Find the active preset and elapsed playback time.
+3. **Bass meter** — The left rim follows low frequencies. The caps mark peaks.
+4. **Station details** — Read the station, genre, location and audio format.
+5. **Now playing** — The scrolling line shows the current track.
+6. **Volume** — Use V− or V+ to adjust the level shown by the slider.
+7. **Stream quality** — Read bitrate and sample rate beside the play time.
+8. **Playback status** — ON AIR means live audio. BUFF means the stream is loading.
+9. **Treble meter** — The right rim follows high frequencies.
+10. **Player controls** — Change station, play or stop, adjust EQ or open LIST.
+11. **Connection** — Check Wi-Fi signal and the percentage of buffer filled.
+12. **Volume keys** — Tap KEYS to use A and B for volume for six seconds.
+
+In the player, press A for the playlist. Hold B to play or stop. In the playlist, hold B to tune the selected station.
+
+</details>
+<!-- screen-map:end -->
+
 ## Watch Modes at a Glance
 
 Press the **Left Button (`BtnA`)** to toggle between **AMP WATCH** and the curved **AMP PLAYLIST**, or **Hold `BtnA` (~0.4s)** for **AMP SYSTEM** diagnostics & phone setup portal:

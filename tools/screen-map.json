@@ -1,0 +1,83 @@
+{
+  "title": "AMP Watch",
+  "view": "Live radio",
+  "capture": "qa_screenshots/01_amp_live.png",
+  "pins": [
+    [
+      140,
+      57,
+      "Current view",
+      "The title identifies the player, playlist or system screen."
+    ],
+    [
+      112,
+      94,
+      "Channel and play time",
+      "Find the active preset and elapsed playback time."
+    ],
+    [
+      25,
+      158,
+      "Bass meter",
+      "The left rim follows low frequencies. The caps mark peaks."
+    ],
+    [
+      56,
+      185,
+      "Station details",
+      "Read the station, genre, location and audio format."
+    ],
+    [
+      51,
+      229,
+      "Now playing",
+      "The scrolling line shows the current track."
+    ],
+    [
+      42,
+      271,
+      "Volume",
+      "Use V− or V+ to adjust the level shown by the slider.",
+      1
+    ],
+    [
+      368,
+      94,
+      "Stream quality",
+      "Read bitrate and sample rate beside the play time."
+    ],
+    [
+      399,
+      148,
+      "Playback status",
+      "ON AIR means live audio. BUFF means the stream is loading."
+    ],
+    [
+      451,
+      215,
+      "Treble meter",
+      "The right rim follows high frequencies."
+    ],
+    [
+      409,
+      312,
+      "Player controls",
+      "Change station, play or stop, adjust EQ or open LIST.",
+      1
+    ],
+    [
+      378,
+      354,
+      "Connection",
+      "Check Wi-Fi signal and the percentage of buffer filled."
+    ],
+    [
+      357,
+      386,
+      "Volume keys",
+      "Tap KEYS to use A and B for volume for six seconds.",
+      1
+    ]
+  ],
+  "controls": "In the player, press A for the playlist. Hold B to play or stop. In the playlist, hold B to tune the selected station."
+}
