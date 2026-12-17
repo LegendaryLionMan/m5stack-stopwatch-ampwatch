@@ -1,5 +1,12 @@
 # AMP Watch testing
 
+## PUB-001 · Publication checks
+
+Run `python -B -m unittest discover -s "03. Testing/host" -p test_publication.py`.
+Cover eligibility, release identity, asset integrity, wrong profiles, listing ownership, update scope and the manual workflow.
+If preparing a real package, follow [the review checklist](../04.%20Documentation/PUBLICATION.md).
+Record hardware installation separately. No automatic test publishes firmware.
+
 Run `python tools/project.py verify` for native QA and the production and bench ESP32 profiles. Use `--native-only` for the SDL self-tests and screenshot comparisons.
 
 | Requirements | Check | Required setup |

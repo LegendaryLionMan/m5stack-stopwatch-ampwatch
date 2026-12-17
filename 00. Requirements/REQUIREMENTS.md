@@ -1,5 +1,10 @@
 # AMP Watch requirements
 
+## PUB-001 · Optional sharing
+
+After the first public stable release, the owner may prepare one release for five destinations.
+Reject unpublished tags, private repositories, mismatched revisions and invalid firmware. Never cross-post automatically.
+
 | ID | Need | Acceptance |
 |---|---|---|
 | AMP-001 | Play internet radio on the C152 speaker. | Test an MP3 and AAC station, start and stop, and confirm channel isolation from UI sounds. |
