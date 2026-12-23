@@ -40,7 +40,7 @@ Follow the cross-boilerplate contract in `04. Documentation/BOILERPLATE-UPGRADES
    python tools/project.py upgrade --apply
    ```
    (Upstream tags are fetched into `refs/boilerplate/tags/*`, so project tags such as `v1.0.0` never collide. Pass `--managed-only` to skip `merge` files like `README.md`, `AGENTS.md`, or `.github/workflows/verify.yml` and review them manually. Derived projects with custom firmware should declare `"verification"` and optional `"quick_reference"` in `project-status.json` instead of forking `tools/project.py`.)
-4. **Resolve any 3-way conflicts**, re-read the upgrade notes for manual follow-ups (e.g., refreshing `header-banner.png` or `qa_screenshots/`), and verify:
+4. **Resolve any 3-way conflicts**, re-read the upgrade notes for manual follow-ups (e.g., refreshing `header-banner.png` or `qa_screenshots/`), run `python tools/project.py blueprints` to inspect any newly added/updated managed Feature Blueprints for customized `merge`/`project_owned` files, and verify:
    ```powershell
    python tools/project.py doctor
    python tools/project.py check

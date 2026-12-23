@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **Multi-Wi-Fi Storage & Strongest-RSSI Roaming (`BP-02`)**: Store up to 5 Wi-Fi networks in NVS (`wifi_n`, `w_s0..4`, `w_p0..4` with automatic legacy single-SSID migration and `WATCH_WIFI_SSID_2..5` compile defaults), rename-safe password isolation, masked `has_pass` exports, non-blocking async `WiFi.scanNetworks(true)` RSSI ranking with SoftAP mutual exclusion, `WIFI_PS_NONE` preservation for streaming, and failover roaming.
+- **QRC Light/Dark SVG Theme Toggle & Offline UX Pack (`BP-01`)**: Upgraded `quick-reference.html` with accessible `44×44 px` sun/moon SVG light/dark toggle (`prefers-color-scheme` + explicit `[data-theme]` + `.llm-map` overrides outside managed markers + forced light print CSS), editable 1–5 Wi-Fi list with clickable scan chips, password show/hide toggles, unsaved-changes dirty badge, password-free JSON backup/restore (stations, EQ, settings, SSIDs), `.txt` log export, multi-Wi-Fi `watch_config.h` snippet copy, and USB-only SoftAP QR SVG card.
+
+### Changed
+- **Boilerplate Upgrade (`v1.7.10` → `v1.7.11`)**: Synced 16 managed files including `04. Documentation/BLUEPRINTS/**`, `tools/project.py blueprints`, `tools/boilerplate-manifest.json`, and mirrored skills. Recorded `BP-01` and `BP-02` adoption in `project-status.json`.
+- **Test Compatibility**: Guarded starter-only QRC/companion theme assertion in `03. Testing/host/test_blueprints.py` with `kind != "template"` for companionless derived apps.
+
 ## [v1.2.4] - 2026-12-23
 
 - Add optional, release-verified sharing drafts for GitHub, M5Burner, M5Ware, Hackaday and LVGL. Keep distribution manual.

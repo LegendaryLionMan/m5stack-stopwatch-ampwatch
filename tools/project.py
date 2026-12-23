@@ -138,6 +138,89 @@ def read_status(root):
         ]
         if not valid_revs:
             raise ValueError(f"Record the full template revision in {STATUS_FILE}.")
+    if "blueprints" in state and state["blueprints"] is not None:
+        if not isinstance(state["blueprints"], dict) or not all(
+            isinstance(k, str) and isinstance(v, str) and v.strip()
+            for k, v in state["blueprints"].items()
+        ):
+            raise ValueError(f"Invalid 'blueprints' map in {STATUS_FILE}.")
+    return state
+
+
+BLUEPRINTS_DIR = "04. Documentation/BLUEPRINTS"
+_BP_ID_RE = re.compile(r"\*\*Blueprint-ID:\*\*\s*`([^`]+)`")
+_BP_VER_RE = re.compile(r"\*\*Blueprint-Version:\*\*\s*`([^`]+)`")
+_BP_APPLIES_RE = re.compile(r"\*\*Applies-To:\*\*\s*(.+)")
+_BP_TITLE_RE = re.compile(r"^#\s+(?:BP-\d+:\s*)?(.+)$", re.MULTILINE)
+
+
+def discover_blueprints(root: Path) -> list[dict[str, str]]:
+    """Discover managed feature blueprints under 04. Documentation/BLUEPRINTS/BP-*.md."""
+    bp_dir = Path(root) / BLUEPRINTS_DIR
+    if not bp_dir.is_dir():
+        return []
+    found: list[dict[str, str]] = []
+    for path in sorted(bp_dir.glob("BP-*.md")):
+        text = path.read_text(encoding="utf-8")
+        id_m = _BP_ID_RE.search(text)
+        ver_m = _BP_VER_RE.search(text)
+        if not id_m or not ver_m:
+            continue
+        title_m = _BP_TITLE_RE.search(text)
+        applies_m = _BP_APPLIES_RE.search(text)
+        found.append({
+            "id": id_m.group(1).strip(),
+            "version": ver_m.group(1).strip(),
+            "title": title_m.group(1).strip() if title_m else path.stem,
+            "applies_to": applies_m.group(1).strip() if applies_m else "",
+            "path": f"{BLUEPRINTS_DIR}/{path.name}",
+        })
+    return found
+
+
+def blueprint_status_list(root: Path) -> list[dict[str, Any]]:
+    state = read_status(Path(root))
+    applied_map = state.get("blueprints") if isinstance(state.get("blueprints"), dict) else {}
+    rows: list[dict[str, Any]] = []
+    for bp in discover_blueprints(Path(root)):
+        applied_ver = applied_map.get(bp["id"])
+        if applied_ver == bp["version"]:
+            status = "applied"
+        elif applied_ver:
+            status = "update-available"
+        else:
+            status = "available"
+        rows.append({**bp, "applied_version": applied_ver, "status": status})
+    return rows
+
+
+def mark_blueprint(root: Path, bp_id: str) -> dict[str, Any]:
+    root = Path(root)
+    state = read_status(root)
+    if state.get("kind") != "project":
+        raise ValueError("Recording applied blueprints applies to project checkouts (kind == 'project').")
+    bp_map = {bp["id"]: bp for bp in discover_blueprints(root)}
+    norm_id = bp_id.strip().upper()
+    if norm_id not in bp_map:
+        raise ValueError(f"Unknown blueprint ID: {bp_id!r}. Available: {', '.join(sorted(bp_map))}")
+    applied = dict(state.get("blueprints") or {})
+    applied[norm_id] = bp_map[norm_id]["version"]
+    state["blueprints"] = applied
+    write_status(root, state)
+    return state
+
+
+def unmark_blueprint(root: Path, bp_id: str) -> dict[str, Any]:
+    root = Path(root)
+    state = read_status(root)
+    norm_id = bp_id.strip().upper()
+    applied = dict(state.get("blueprints") or {})
+    applied.pop(norm_id, None)
+    if applied:
+        state["blueprints"] = applied
+    else:
+        state.pop("blueprints", None)
+    write_status(root, state)
     return state
 
 
@@ -1734,6 +1817,12 @@ def main():
     upgrade.add_argument("--managed-only", action="store_true", help="Only apply 'managed' paths, skipping 'merge' paths.")
     upgrade.add_argument("--remote-url", default=None, help=argparse.SUPPRESS)
 
+    bp_cmd = commands.add_parser("blueprints", help="List or record adopted managed Feature Blueprints.")
+    bp_mode = bp_cmd.add_mutually_exclusive_group()
+    bp_mode.add_argument("--mark", default=None, help="Record blueprint ID (e.g. BP-01) as applied in project-status.json.")
+    bp_mode.add_argument("--unmark", default=None, help="Remove blueprint ID from project-status.json.")
+    bp_cmd.add_argument("--json", action="store_true", help="Output JSON.")
+
     sync_gh = commands.add_parser("sync-github", help="Sync description, topics, and homepage from tools/branding.json.")
     sync_gh.add_argument("--repo", default=None, help="Optional owner/repo target (defaults to current GitHub remote).")
     sync_gh.add_argument("--dry-run", action="store_true", help="Print the validated GitHub metadata plan without editing.")
@@ -1876,6 +1965,8 @@ def main():
                 for entry in res["entries"]:
                     print(f"\n## [v{entry['version']}] - {entry['date']}")
                     print(entry["upgrade_notes"] or entry["body"])
+                if discover_blueprints(ROOT):
+                    print("\nBlueprints: run `python tools/project.py blueprints` to inspect reusable feature blueprints for customized files.")
             elif args.plan:
                 res = boilerplate_upgrade.upgrade_plan(ROOT, to_version=args.to, remote_url=args.remote_url)
                 print(f"Upgrade plan {res['from_ref']} -> {res['to_ref']}:")
@@ -1884,6 +1975,8 @@ def main():
                     print(f"  {category} ({len(items)}):")
                     for item in items:
                         print(f"    {item['status']}  {item['path']}")
+                if any(item["path"].startswith(f"{BLUEPRINTS_DIR}/") for item in res["changes"]["managed"]):
+                    print("\nBlueprints: run `python tools/project.py blueprints` after upgrading to inspect reusable feature blueprints.")
             elif args.repair:
                 res = boilerplate_upgrade.repair_boilerplate(ROOT, to_version=args.to, remote_url=args.remote_url)
                 print(json.dumps(res, indent=2, ensure_ascii=False))
@@ -1898,6 +1991,22 @@ def main():
                 print(json.dumps(res, indent=2, ensure_ascii=False))
                 if res["conflicts"]:
                     raise ValueError("Upgrade applied with 3-way conflicts: " + ", ".join(res["conflicts"]))
+        elif args.command == "blueprints":
+            if args.mark:
+                mark_blueprint(ROOT, args.mark)
+            elif args.unmark:
+                unmark_blueprint(ROOT, args.unmark)
+            rows = blueprint_status_list(ROOT)
+            if args.json:
+                print(json.dumps(rows, indent=2, ensure_ascii=False))
+            elif not rows:
+                print("No managed Feature Blueprints found.")
+            else:
+                print(f"{'ID':<7} {'VER':<6} {'STATUS':<17} {'TITLE'}")
+                print("-" * 72)
+                for row in rows:
+                    ver_col = row["version"] if not row["applied_version"] or row["applied_version"] == row["version"] else f"{row['applied_version']}->{row['version']}"
+                    print(f"{row['id']:<7} {ver_col:<6} {row['status']:<17} {row['title']}")
         elif args.command == "sync-github":
             plan = sync_github_metadata(
                 ROOT,

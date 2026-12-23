@@ -88,6 +88,16 @@ flowchart LR
 
 **Equivalent upgrade steps:** Compare versions (`version`), read upstream notes (`upgrade --check`), preview file tiers (`upgrade --plan`), apply on a clean branch (`upgrade --apply`), and verify before merging through a pull request.
 
+---
+
+## 5. Managed Feature Blueprints (`04. Documentation/BLUEPRINTS/`)
+
+Customized `merge` files (`quick-reference.html`, `companion/index.html`) and `project_owned` firmware (`src/`) cannot be overwritten automatically by `upgrade --apply`. Instead, the boilerplate distributes versioned, copy-ready blueprints as `managed` docs under `04. Documentation/BLUEPRINTS/`:
+
+- `python tools/project.py blueprints` — list available blueprints (`BP-01`, `BP-02`, `BP-03`), versions, and adoption status.
+- `python tools/project.py blueprints --mark BP-01` — record adoption in `project-status.json` (`"blueprints": { "BP-01": "1.0" }`).
+- See [`04. Documentation/BLUEPRINTS/README.md`](BLUEPRINTS/README.md) for the full catalog and verification checklists.
+
 Every compliant boilerplate exposes these commands (here via `python tools/project.py`):
 
 | Command | Behavior |

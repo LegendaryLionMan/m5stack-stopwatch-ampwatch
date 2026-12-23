@@ -6,6 +6,7 @@
 namespace watch {
 
 static constexpr size_t kMaxStations = 12;
+static constexpr size_t kMaxWifiNetworks = 5;
 static constexpr size_t kStationNameBytes = 24;
 static constexpr size_t kStationUrlBytes = 192;
 static constexpr size_t kRadioTitleBytes = 96;
@@ -43,11 +44,23 @@ struct RadioStation {
     char url[kStationUrlBytes] = "";
 };
 
+struct WifiCredential {
+    char ssid[33] = "";
+    char password[65] = "";
+};
+
+struct ScannedNetwork {
+    char ssid[33] = "";
+    int32_t rssi = -127;
+};
+
 struct WatchConfig {
     char city[12] = "ZURICH";
     char timezone[48] = "CET-1CEST,M3.5.0,M10.5.0/3";
     char wifi_ssid[33] = "";
     char wifi_password[65] = "";
+    WifiCredential wifi_networks[kMaxWifiNetworks] = {};
+    uint8_t wifi_network_count = 0;
     bool haptic_enabled = true;
     bool speaker_enabled = true;
     bool hourly_chime = false;
@@ -90,6 +103,7 @@ struct State {
 
     bool wifi_connected = false;
     int8_t wifi_rssi = 0;
+    char wifi_ssid[33] = "";
     bool bluetooth_enabled = false;  // Always false on ESP32-S3 (no Classic A2DP hardware).
     bool portal_active = false;
     char portal_ip[20] = "";
@@ -261,6 +275,16 @@ bool log_copy_newest(size_t offset_from_latest, char * out, size_t out_size);
 size_t log_snapshot_oldest_first(char out[][kLogLineBytes], size_t max_lines);
 void log_clear();
 void copy_recent_logs_to_state(State * state);
+
+void normalize_wifi_networks(WatchConfig * cfg);
+bool has_saved_wifi(const WatchConfig & cfg);
+bool wifi_networks_equal(const WatchConfig & a, const WatchConfig & b);
+size_t rank_matching_wifi_networks(const WatchConfig & cfg,
+                                   const ScannedNetwork * scanned,
+                                   size_t scanned_count,
+                                   uint8_t * out_indices,
+                                   int8_t * out_rssi,
+                                   size_t max_out);
 
 bool parse_watch_config_json(const char * json, size_t length, WatchConfig * config,
                              bool allow_credentials = true,
