@@ -39,7 +39,7 @@ if mode == "convert":
         bmp.unlink()
 elif mode == "compare":
     run_a, run_b, ref_dir = Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4])
-    names = json.loads(sys.argv[5])
+    names = json.loads(Path(sys.argv[5]).read_text(encoding="utf-8-sig"))
     update = sys.argv[6] == "1"
     issues = []
     def rgba_hash(p: Path) -> bytes:
@@ -84,14 +84,19 @@ try {
         Pop-Location
     }
 
-    & $python -c $pyHelper convert $runA
+    $helperPath = Join-Path $scratchRoot "qa_helper.py"
+    $namesPath = Join-Path $scratchRoot "names.json"
+    [System.IO.File]::WriteAllText($helperPath, $pyHelper, [System.Text.UTF8Encoding]::new($false))
+    $namesJson = ConvertTo-Json -Compress -InputObject $expectedNames
+    [System.IO.File]::WriteAllText($namesPath, $namesJson, [System.Text.UTF8Encoding]::new($false))
+
+    & $python $helperPath convert $runA
     if ($LASTEXITCODE -ne 0) { throw "BMP conversion failed for $runA." }
-    & $python -c $pyHelper convert $runB
+    & $python $helperPath convert $runB
     if ($LASTEXITCODE -ne 0) { throw "BMP conversion failed for $runB." }
 
-    $namesJson = ConvertTo-Json -Compress -InputObject $expectedNames
     $updateFlag = if ($UpdateReferences) { "1" } else { "0" }
-    & $python -c $pyHelper compare $runA $runB $referenceDir $namesJson $updateFlag
+    & $python $helperPath compare $runA $runB $referenceDir $namesPath $updateFlag
     if ($LASTEXITCODE -ne 0) { throw "Native visual QA failed." }
 
     if ($UpdateReferences) {
