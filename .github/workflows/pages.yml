@@ -12,6 +12,8 @@ on:
       - "docs/header-banner*.png"
       - "04. Documentation/DEVELOPMENT.md"
       - "04. Documentation/firmware-selector.html"
+      - "tools/build_wasm_sim.py"
+      - "tools/wasm_simulator_template.html"
       - "project-status.json"
       - ".github/workflows/pages.yml"
   release:
@@ -62,8 +64,24 @@ jobs:
           if echo "$assets" | grep -qx 'release-metadata.json'; then
             gh release download "$latest_tag" --repo "$GH_REPO" --pattern "release-metadata.json" --dir .tmp/pages-firmware
           fi
+      - name: Build optional single-file WASM simulator
+        run: |
+          if [ -f tools/build_wasm_sim.py ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends emscripten
+            python -m pip install --quiet platformio
+            pio pkg install -e native
+            python tools/build_wasm_sim.py --out .tmp/pages-sim/simulator.html
+          else
+            echo "No tools/build_wasm_sim.py found; skipping optional WASM simulator build."
+          fi
       - name: Stage Owner Hub & ESP Web Tools manifest
-        run: python tools/build_pages_hub.py --out .tmp/pages-site --firmware-dir .tmp/pages-firmware --require-checksums
+        run: |
+          sim_args=()
+          if [ -f .tmp/pages-sim/simulator.html ]; then
+            sim_args=(--simulator .tmp/pages-sim/simulator.html)
+          fi
+          python tools/build_pages_hub.py --out .tmp/pages-site --firmware-dir .tmp/pages-firmware --require-checksums "${sim_args[@]}"
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

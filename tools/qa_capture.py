@@ -1,6 +1,6 @@
 """tools/qa_capture.py — Multi-viewport visual QA capture & layout hygiene checks.
 
-Produces 6 screenshots in ``qa_screenshots/``:
+Produces up to 6 screenshots in ``qa_screenshots/``:
   01_watch_idle.png        — 468x468 round RGBA (transparent corners) idle dial
   02_watch_running.png     — 468x468 round RGBA (transparent corners) running dial
   03_watch_paused.png      — 468x468 round RGBA (transparent corners) paused dial
@@ -25,6 +25,7 @@ import sys
 import threading
 import zlib
 from pathlib import Path
+from urllib.parse import quote
 
 from playwright.sync_api import Page, expect, sync_playwright
 
@@ -223,6 +224,10 @@ def _assert_layout_hygiene(page: Page, label: str) -> None:
 
 def capture_all(*, lvgl_dir: Path | None = None, out_dir: Path = QA_DIR, skip_dials: bool = False) -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
+    status = json.loads((ROOT / "project-status.json").read_text(encoding="utf-8"))
+    card = str(status.get("quick_reference") or "quick-reference.html").strip()
+    companion = str(status.get("companion_index", "companion/index.html") or "").strip()
+    has_companion = bool(companion) and (ROOT / companion).is_file()
     httpd, port = _start_server(ROOT)
     base_url = f"http://127.0.0.1:{port}"
     errors: list[str] = []
@@ -270,27 +275,14 @@ def capture_all(*, lvgl_dir: Path | None = None, out_dir: Path = QA_DIR, skip_di
                 ctx = browser.new_context(viewport={"width": vw, "height": vh}, device_scale_factor=1)
                 page = ctx.new_page()
                 _wire_errors(page, f"quick-reference-{vw}")
-                page.goto(f"{base_url}/quick-reference.html", wait_until="load")
+                page.goto(f"{base_url}/{quote(Path(card).as_posix())}", wait_until="load")
                 page.wait_for_timeout(100)
                 _assert_layout_hygiene(page, f"quick-reference-{vw}")
                 if (vw, vh) == (1120, 850):
                     page.screenshot(path=str(out_dir / "04_quick_reference.png"))
                 ctx.close()
 
-            # 4b. Companion multi-viewport sweep (disconnected + connected: 360/390/768/1024/1440)
-            for vw, vh in ((360, 800), (768, 1024), (1024, 768), (1440, 900)):
-                ctx = browser.new_context(viewport={"width": vw, "height": vh}, device_scale_factor=1)
-                page = ctx.new_page()
-                _wire_errors(page, f"companion-sweep-{vw}")
-                page.add_init_script(SERIAL_MOCK_JS)
-                page.goto(f"{base_url}/companion/index.html", wait_until="load")
-                _assert_layout_hygiene(page, f"companion-disconnected-{vw}")
-                page.click("#connect")
-                expect(page.locator("#status")).to_have_text("Watch connected.")
-                _assert_layout_hygiene(page, f"companion-connected-{vw}")
-                ctx.close()
-
-            # 4c. Offline Firmware Selector sweep (360/390/768/1024/1440, light+dark, focus, reduced motion, 0 external requests)
+            # 4b. Offline Firmware Selector sweep (360/390/768/1024/1440, light+dark, focus, reduced motion, 0 external requests)
             selector_file = ROOT / "04. Documentation" / "firmware-selector.html"
             if selector_file.is_file():
                 for idx, (vw, vh) in enumerate(((360, 800), (390, 844), (768, 1024), (1024, 768), (1440, 900))):
@@ -329,35 +321,33 @@ def capture_all(*, lvgl_dir: Path | None = None, out_dir: Path = QA_DIR, skip_di
                             expect(page.locator("#rec-env")).to_have_text(expected_env)
                         page.click("#need-touch")
                         expect(page.locator("#rec-warning")).to_be_visible()
+                        expect(page.locator("#rec-cmd")).to_be_hidden()
+                        expect(page.locator("#rec-env")).to_be_hidden()
                         page.click("#reset-needs")
                         expect(page.locator("#rec-env")).to_have_text("m5stack-stopwatch")
                     ctx.close()
 
-            # 5. Setup Companion Mobile (390x844 @ 2x, mocked connected watch)
-            ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
-            page = ctx.new_page()
-            _wire_errors(page, "companion-mobile")
-            page.add_init_script(SERIAL_MOCK_JS)
-            page.goto(f"{base_url}/companion/index.html", wait_until="load")
-            page.click("#connect")
-            expect(page.locator("#status")).to_have_text("Watch connected.")
-            page.wait_for_timeout(150)
-            _assert_layout_hygiene(page, "companion-mobile")
-            page.screenshot(path=str(out_dir / "05_companion_mobile.png"))
-            ctx.close()
-
-            # 6. Setup Companion Desktop (1280x800 @ 1x, mocked connected watch)
-            ctx = browser.new_context(viewport={"width": 1280, "height": 800}, device_scale_factor=1)
-            page = ctx.new_page()
-            _wire_errors(page, "companion-desktop")
-            page.add_init_script(SERIAL_MOCK_JS)
-            page.goto(f"{base_url}/companion/index.html", wait_until="load")
-            page.click("#connect")
-            expect(page.locator("#status")).to_have_text("Watch connected.")
-            page.wait_for_timeout(150)
-            _assert_layout_hygiene(page, "companion-desktop")
-            page.screenshot(path=str(out_dir / "06_companion_desktop.png"))
-            ctx.close()
+            # 5-6. Keep project-owned gallery files intact when the companion is absent.
+            if has_companion:
+                companion_url = f"{base_url}/{quote(Path(companion).as_posix())}"
+                captures = {390: "05_companion_mobile.png", 1280: "06_companion_desktop.png"}
+                for vw, vh in ((360, 800), (390, 844), (768, 1024), (1024, 768), (1280, 800), (1440, 900)):
+                    ctx = browser.new_context(
+                        viewport={"width": vw, "height": vh}, device_scale_factor=2 if vw == 390 else 1,
+                    )
+                    page = ctx.new_page()
+                    _wire_errors(page, f"companion-{vw}")
+                    page.add_init_script(SERIAL_MOCK_JS)
+                    page.goto(companion_url, wait_until="load")
+                    _assert_layout_hygiene(page, f"companion-disconnected-{vw}")
+                    page.click("#connect")
+                    expect(page.locator("#status")).to_have_text("Watch connected.")
+                    _assert_layout_hygiene(page, f"companion-connected-{vw}")
+                    if vw in captures:
+                        page.screenshot(path=str(out_dir / captures[vw]), animations="disabled")
+                    ctx.close()
+            else:
+                print("Companion disabled or absent. Skipped companion captures.")
 
             browser.close()
     finally:
@@ -366,7 +356,7 @@ def capture_all(*, lvgl_dir: Path | None = None, out_dir: Path = QA_DIR, skip_di
     if errors:
         print("QA CAPTURE ERRORS:", json.dumps(errors, indent=2), file=sys.stderr)
         return 1
-    print(f"QA CAPTURE PASSED: 6 screenshots saved to {out_dir}")
+    print(f"QA CAPTURE PASSED: {6 if has_companion else 4} screenshots verified in {out_dir}")
     return 0
 
 

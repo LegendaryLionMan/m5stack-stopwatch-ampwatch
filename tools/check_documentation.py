@@ -167,7 +167,7 @@ def check_markdown_links(root: Path) -> list[str]:
     errors: list[str] = []
 
     for md in sorted(root.rglob("*.md")):
-        if any(part in SKIP_DIRS for part in md.parts):
+        if any(part in SKIP_DIRS for part in md.relative_to(root).parts):
             continue
         in_fence = False
         for lineno, line in enumerate(md.read_text(encoding="utf-8", errors="replace").splitlines(), start=1):
@@ -210,7 +210,7 @@ def check_mermaid_equivalents(root: Path) -> list[str]:
     root = Path(root).resolve()
     errors: list[str] = []
     for md in sorted(root.rglob("*.md")):
-        if any(part in SKIP_DIRS for part in md.parts):
+        if any(part in SKIP_DIRS for part in md.relative_to(root).parts):
             continue
         lines = md.read_text(encoding="utf-8", errors="replace").splitlines()
         in_mermaid = False
@@ -377,6 +377,18 @@ def check_profile_consistency(root: Path) -> list[str]:
             errors.append(f"04. Documentation/firmware-selector.html: env {env_name!r} missing in platformio.ini.")
             continue
         actual_module_flags = {f for f in env_flags[env_name] if f.startswith("STOPWATCH_MODULE_")}
+        # These booleans drive the chooser independently of the displayed flag list.
+        for feature, flag in (
+            ("touch", "STOPWATCH_MODULE_LVGL"),
+            ("power", "STOPWATCH_MODULE_POWER"),
+            ("usb_setup", "STOPWATCH_MODULE_SETUP"),
+            ("hotspot", "STOPWATCH_MODULE_SETUP_AP"),
+        ):
+            if entry.get(feature) is not (flag in actual_module_flags):
+                errors.append(
+                    f"04. Documentation/firmware-selector.html profile {key!r} feature {feature!r} "
+                    f"must be {flag in actual_module_flags} for {env_name} ({flag})."
+                )
         if actual_module_flags != set(expected_flags):
             errors.append(
                 f"Profile {key!r} ({env_name}) flags in platformio.ini {sorted(actual_module_flags)} "
@@ -419,7 +431,7 @@ def advisory_suggestions(root: Path = REPO_ROOT) -> list[dict[str, Any]]:
     suggestions: list[dict[str, Any]] = []
 
     for md in sorted(root.rglob("*.md")):
-        if any(part in SKIP_DIRS for part in md.parts):
+        if any(part in SKIP_DIRS for part in md.relative_to(root).parts):
             continue
         rel = md.relative_to(root).as_posix()
         lines = md.read_text(encoding="utf-8", errors="replace").splitlines()

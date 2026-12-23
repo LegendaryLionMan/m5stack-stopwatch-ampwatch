@@ -41,12 +41,17 @@ Distilled from production builds and hardware benchmarks across **Casio F-91W Wa
 
 ```mermaid
 flowchart LR
-  Press["Btn B Pressed"] --> HoldCheck{"Held >= 1.6 s?"}
-  HoldCheck -- "No (short press)" --> Rel["Released -> Reset elapsed timer to 00:00.0<br/>(keeps running or paused state)"]
-  HoldCheck -- "Yes (setup-ap only)" --> AP["Toggle ephemeral WPA2 Watch Hotspot<br/>(no timer reset on release)"]
+  Press["Press Button B"] --> Profile{"Running setup-ap?"}
+  Profile -- "No" --> Immediate["Reset on press"]
+  Profile -- "Yes" --> HoldCheck{"Held for at least 1.6 s?"}
+  HoldCheck -- "No" --> Rel["Reset on release"]
+  HoldCheck -- "Yes" --> AP["Toggle the watch hotspot once without a reset"]
 ```
 
-**Button gesture summary:** Button A starts or pauses immediately (`wasPressed()`); Button B resets on release (`< 1.6 s`), while holding Button B for `~1.6 s` on `setup-ap` toggles the Watch Hotspot without resetting elapsed time.
+**Button gestures.** Button A starts or pauses the timer on press. Outside `setup-ap`, Button B resets the timer on press.
+On `setup-ap`, release Button B before 1.6 s to reset. Hold it for at least 1.6 s to toggle the watch hotspot.
+Releasing after a hold does not reset the timer. A reset preserves the running or paused state.
+
 3. **USB-Safe Battery Light Sleep**:
    - **Never** enter `esp_light_sleep_start()` while USB VBUS is present (`vbus_mv >= 4000`), or ESP32-S3's internal USB-Serial/JTAG drops the host port. Use dim `#000000` burn-in-safe AOD at `80 MHz` on USB.
    - On battery, configure `gpio_wakeup_enable(GPIO_NUM_1/2, GPIO_INTR_LOW_LEVEL)` + `esp_sleep_enable_gpio_wakeup()` (and optional timer wakeup), call `M5.Display.sleep()`, run `esp_light_sleep_start()`, and always clean up wake sources and restore display brightness on return (`WakeCause::Rejected` if setup fails).
@@ -58,8 +63,8 @@ flowchart LR
 1. **BLE Budget (`NimBLE`) & Wireless (`ESP-NOW`)**: Keep Bluetooth/NimBLE disabled unless BLE is an explicit app requirement (`~82 KB` extra internal DRAM stays free without RF coexistence jitter). When BLE HID/GATT is needed, use Espressif's lean **NimBLE** stack rather than Bluedroid; for sub-10 ms watch-to-watch or local trigger packets without Wi-Fi STA power cost, use **ESP-NOW**.
 2. **Core-0 Tasks, `ESP-DSP` & `ULP-RISC-V`**: Never block Core 1 (`loop()` / LVGL / buttons) with `WiFiClientSecure`, `HTTPClient`, or audio decoding. Run network/audio tasks on Core 0 (`stack = 8192–10240`), copy task args and free heap structs before `vTaskDelete(nullptr)`, cap decoded HTTP bodies (`16 KiB` or apply `ArduinoJson` `DeserializationOption::Filter`), accelerate FFT/EQ math with **ESP-DSP** (`PIE` SIMD), and use a lock-free `256 KiB` PSRAM ring buffer for streaming audio. Explore **ULP-RISC-V** for deep-sleep GPIO/sensor monitoring.
 3. **Virtual Audio Channel Isolation & Mic Switching (`ES8311` + `AW8737A`)**: Register `M5.Speaker.setBufferReleaseCallback` strictly **before** any `M5.Speaker.tone()` or `playRaw()`. Keep streaming PCM on Channel `0` and UI chimes/tones on Channel `1`; **never** call global `M5.Speaker.stop()` while Channel `0` is streaming (use `M5.Speaker.stop(kUiChannel)`). `ES8311` shares I²S between `M5.Mic` and `M5.Speaker`, so finish/stop half-duplex recording cleanly before starting playback.
-4. **Wi-Fi SoftAP & Duty-Cycled STA**: When running a captive portal, **always** run `WiFi.scanNetworks()` once *before* `WiFi.softAP()`, generate a per-session WPA2 passphrase + 32-char Setup Key (`X-Setup-Key` / `Authorization: Bearer`), and reject station-interface API requests (`403`). When streaming is inactive, duty-cycle STA bursts (e.g. 5-min SNTP/API sync -> `WiFi.disconnect(true, true)` / `WIFI_OFF`).
-5. **HWCDC USB Serial Buffer Size**: Call `Serial.setRxBufferSize(1024)` and `Serial.setTxBufferSize(1024)` before `Serial.begin(115200)` so `@JSON` / `SW1 {...}` responses never clip on ESP32-S3's default `256`-byte TX ring buffer.
+4. **Wi-Fi SoftAP, Multi-Wi-Fi Roaming & Duty-Cycled STA**: When running a captive portal, **always** run `WiFi.scanNetworks()` once *before* `WiFi.softAP()`, generate a per-session WPA2 passphrase + 32-char Setup Key (`X-Setup-Key` / `Authorization: Bearer`), and reject station-interface API requests (`403`). When streaming is inactive, duty-cycle STA bursts (e.g. 5-min SNTP/API sync -> `WiFi.disconnect(true, true)` / `WIFI_OFF`). For owners who move between networks, store up to `5` saved SSIDs in NVS with legacy single-SSID migration, run non-blocking async `WiFi.scanNetworks(true)` only while SoftAP is inactive to pick the strongest matching RSSI AP, export credentials masked as `has_pass`, never reuse a prior network's password on SSID rename/change, and permit open networks (`pass` empty).
+5. **HWCDC USB Serial Buffer Size**: Call `Serial.setRxBufferSize(1024)` / `Serial.setTxBufferSize(1024)` — or `2048` when returning multi-network JSON payloads — before `Serial.begin(115200)` so `@JSON` / `SW1 {...}` responses never clip on ESP32-S3's default `256`-byte TX ring buffer.
 
 ---
 
