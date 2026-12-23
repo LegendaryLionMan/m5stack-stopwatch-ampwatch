@@ -8,7 +8,7 @@
 
 | ID | Version | Title | Applies To | Target Files | Verification |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [BP-01](BP-01-qrc-theme-ux.md) | `1.0` | QRC Light/Dark SVG Theme Toggle & Offline UX Pack | All apps with `quick-reference.html` / `companion/` | `quick-reference.html`, `companion/index.html` | `check_documentation.py`, `check_owner_card.py`, `security_audit.py` |
+| [BP-01](BP-01-qrc-theme-ux.md) | `1.1` | QRC Light/Dark SVG Theme Toggle & Offline UX Pack | All apps with `quick-reference.html` / `companion/` | `quick-reference.html`, `companion/index.html` | `check_documentation.py`, `check_owner_card.py`, `security_audit.py` |
 | [BP-02](BP-02-multi-wifi-roaming.md) | `1.0` | Multi-Wi-Fi Storage (up to 5 SSIDs) & Strongest-RSSI Roaming | Wi-Fi-enabled C152 firmware | `watch_state.{h,cpp}`, `device_storage.cpp`, `device_portal.cpp`, `main_esp32.cpp`, `watch_config.h.example` | Native unit tests, `pio run`, USB `get_config`/`get_status` |
 | [BP-03](BP-03-wasm-simulator.md) | `1.0` | Emscripten WASM Browser Simulator | LVGL 9.6 apps targeting GitHub Pages | `src/main_wasm.cpp`, `tools/build_wasm_sim.py`, `tools/wasm_simulator_template.html` | `03. Testing/host/test_wasm_sim.py`, Pages workflow |
 

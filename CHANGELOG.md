@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **World City / Timezone Dropdown, Browser TZ Detection & Auto-Refresh (`BP-01` `v1.1`)**: Replaced the 4-button timezone row in `quick-reference.html` with a grouped 34-city `<optgroup>` dropdown (`Europe`, `Americas`, `Asia & Pacific`, `Middle East & Africa`) plus offline `Use Browser Timezone` (`IANA_TO_POSIX_TZ`) detection, added a compact 14-city `#city_preset` dropdown in the embedded SoftAP portal (`src/hw/device_portal.cpp`), and added the Tab 3 `Auto-Refresh: OFF / ON (2s)` toggle (with overlap guard and disconnect cleanup).
+
+### Changed
+- **Boilerplate Upgrade (`v1.7.11` → `v1.7.13`)**: Synced updated `BP-01` (`1.0` → `1.1`) and marked `BP-01` `1.1` applied in `project-status.json`.
+
 ## [v1.2.5] - 2026-12-23
 
 ### Added
