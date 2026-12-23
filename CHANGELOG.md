@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 - Add optional, release-verified sharing drafts for GitHub, M5Burner, M5Ware, Hackaday and LVGL. Keep distribution manual.
+- Fix Windows PowerShell 5.1 argument quoting in `tools/qa_native.ps1` by running the Python BMP/PNG helper and expected shot list from temp files inside `$scratchRoot`.
 
 ## [v1.2.3] - 2026-12-23
 
