@@ -6,8 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [v1.2.2] - 2026-12-23
+
 ### Changed
 - **Boilerplate Upgrade (`v1.7.8` → `v1.7.10`)**: Synced 13 managed boilerplate files with zero conflicts — optional WASM simulator Pages hook (`tools/build_pages_hub.py`, `.github/workflows/pages.yml`), documentation checker & QA capture updates (`tools/check_documentation.py`, `tools/qa_capture.py`), `04. Documentation/{HARDWARE-PLAYBOOK,STRUCTURE-POLICY,VISUAL-GUIDE}.md`, host tests (`test_documentation.py`, `test_pages_hub.py`), and mirrored `stopwatch-quick-reference` / `stopwatch-storage-safemode` skills. Skipped starter-only `firmware-selector.html` merge diffs (`USER_MANUAL.md`, `AGENTS.md`, `README.md`).
+
+### Pull requests
+- chore(boilerplate): upgrade to stopwatch boilerplate v1.7.10 (#14)
 
 ## [v1.2.1] - 2026-12-17
 
