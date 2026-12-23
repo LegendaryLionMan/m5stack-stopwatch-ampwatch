@@ -223,6 +223,8 @@
     }
     .check-item input { width: 17px; height: 17px; accent-color: var(--blue); }
     .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .inline-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: stretch; }
+    .inline-row select { flex: 1; min-width: 180px; }
     .station-row {
       display: grid; grid-template-columns: 38px 190px 1fr auto auto; gap: 8px; align-items: center;
       margin-top: 8px;
@@ -565,13 +567,14 @@
           <small>Hold Right button on System Page 3 to start WPA2 hotspot <code>RADIO-SW-...</code>, join with the shown password, and enter the on-watch Setup Key.</small>
         </div>
         <div class="field">
-          <label>Quick Timezone Presets</label>
-          <div class="presets">
-            <button class="btn sec" onclick="applyPreset('ZURICH','CET-1CEST,M3.5.0,M10.5.0/3')">Zurich</button>
-            <button class="btn sec" onclick="applyPreset('LONDON','GMT0BST,M3.5.0/1,M10.5.0')">London</button>
-            <button class="btn sec" onclick="applyPreset('NEW YORK','EST5EDT,M3.2.0,M11.1.0')">New York</button>
-            <button class="btn sec" onclick="applyPreset('TOKYO','JST-9')">Tokyo</button>
+          <label for="cfg-city-preset">World City / Timezone Presets (fills label &amp; POSIX TZ)</label>
+          <div class="inline-row">
+            <select id="cfg-city-preset" onchange="onCityPresetSelected()">
+              <option value="">-- Choose a city / timezone --</option>
+            </select>
+            <button type="button" class="btn sec" id="btn-detect-tz" onclick="useBrowserTimezone()">Use Browser Timezone</button>
           </div>
+          <small>Pick from 34 world cities or auto-fill your browser's POSIX timezone (offline).</small>
         </div>
       </div>
 
@@ -690,6 +693,7 @@
     <div class="card">
       <div class="presets">
         <button class="btn" onclick="refreshTelemetry()">Refresh Status &amp; Logs</button>
+        <button class="btn sec" id="btn-auto-refresh" type="button" onclick="toggleAutoRefresh()" aria-pressed="false">Auto-Refresh: OFF</button>
         <button class="btn" onclick="sendAction('radio_toggle')">Play / Stop</button>
         <button class="btn sec" onclick="sendAction('radio_prev')">Prev Station</button>
         <button class="btn sec" onclick="sendAction('radio_next')">Next Station</button>
@@ -734,6 +738,178 @@
     let wifiNetworks = [];
     let editingWifiIdx = -1;
     let formDirty = false;
+    let autoRefreshTimer = null;
+    let autoRefreshInFlight = false;
+
+    const IANA_TO_POSIX_TZ = {
+      'Europe/Zurich': 'CET-1CEST,M3.5.0,M10.5.0/3',
+      'Europe/London': 'GMT0BST,M3.5.0/1,M10.5.0',
+      'Europe/Lisbon': 'WET0WEST,M3.5.0/1,M10.5.0',
+      'Europe/Madrid': 'CET-1CEST,M3.5.0,M10.5.0/3',
+      'Europe/Paris': 'CET-1CEST,M3.5.0,M10.5.0/3',
+      'Europe/Berlin': 'CET-1CEST,M3.5.0,M10.5.0/3',
+      'Europe/Amsterdam': 'CET-1CEST,M3.5.0,M10.5.0/3',
+      'Europe/Rome': 'CET-1CEST,M3.5.0,M10.5.0/3',
+      'Europe/Vienna': 'CET-1CEST,M3.5.0,M10.5.0/3',
+      'Europe/Stockholm': 'CET-1CEST,M3.5.0,M10.5.0/3',
+      'Europe/Athens': 'EET-2EEST,M3.5.0/3,M10.5.0/4',
+      'Atlantic/Reykjavik': 'GMT0',
+      'America/New_York': 'EST5EDT,M3.2.0,M11.1.0',
+      'America/Toronto': 'EST5EDT,M3.2.0,M11.1.0',
+      'America/Chicago': 'CST6CDT,M3.2.0,M11.1.0',
+      'America/Denver': 'MST7MDT,M3.2.0,M11.1.0',
+      'America/Los_Angeles': 'PST8PDT,M3.2.0,M11.1.0',
+      'America/Mexico_City': 'CST6',
+      'America/Sao_Paulo': 'BRT3',
+      'America/Argentina/Buenos_Aires': 'ART3',
+      'Asia/Tokyo': 'JST-9',
+      'Asia/Seoul': 'KST-9',
+      'Asia/Singapore': 'SGT-8',
+      'Asia/Hong_Kong': 'HKT-8',
+      'Asia/Bangkok': 'ICT-7',
+      'Asia/Dubai': 'GST-4',
+      'Europe/Istanbul': 'TRT-3',
+      'Africa/Nairobi': 'EAT-3',
+      'Africa/Johannesburg': 'SAST-2',
+      'Australia/Sydney': 'AEST-10AEDT,M10.1.0,M4.1.0/3',
+      'Pacific/Auckland': 'NZST-12NZDT,M9.5.0,M4.1.0/3',
+      'UTC': 'UTC0',
+      'Etc/UTC': 'UTC0'
+    };
+
+    const CITY_PRESETS = [
+      { group: 'Europe', label: 'Zurich (CH)', city: 'ZURICH', tz: 'CET-1CEST,M3.5.0,M10.5.0/3' },
+      { group: 'Europe', label: 'Geneva (CH)', city: 'GENEVA', tz: 'CET-1CEST,M3.5.0,M10.5.0/3' },
+      { group: 'Europe', label: 'Basel (CH)', city: 'BASEL', tz: 'CET-1CEST,M3.5.0,M10.5.0/3' },
+      { group: 'Europe', label: 'London (UK)', city: 'LONDON', tz: 'GMT0BST,M3.5.0/1,M10.5.0' },
+      { group: 'Europe', label: 'Lisbon (PT)', city: 'LISBON', tz: 'WET0WEST,M3.5.0/1,M10.5.0' },
+      { group: 'Europe', label: 'Porto (PT)', city: 'PORTO', tz: 'WET0WEST,M3.5.0/1,M10.5.0' },
+      { group: 'Europe', label: 'Madrid (ES)', city: 'MADRID', tz: 'CET-1CEST,M3.5.0,M10.5.0/3' },
+      { group: 'Europe', label: 'Paris (FR)', city: 'PARIS', tz: 'CET-1CEST,M3.5.0,M10.5.0/3' },
+      { group: 'Europe', label: 'Berlin (DE)', city: 'BERLIN', tz: 'CET-1CEST,M3.5.0,M10.5.0/3' },
+      { group: 'Europe', label: 'Amsterdam (NL)', city: 'AMSTERDAM', tz: 'CET-1CEST,M3.5.0,M10.5.0/3' },
+      { group: 'Europe', label: 'Rome (IT)', city: 'ROME', tz: 'CET-1CEST,M3.5.0,M10.5.0/3' },
+      { group: 'Europe', label: 'Vienna (AT)', city: 'VIENNA', tz: 'CET-1CEST,M3.5.0,M10.5.0/3' },
+      { group: 'Europe', label: 'Stockholm (SE)', city: 'STOCKHOLM', tz: 'CET-1CEST,M3.5.0,M10.5.0/3' },
+      { group: 'Europe', label: 'Athens (GR)', city: 'ATHENS', tz: 'EET-2EEST,M3.5.0/3,M10.5.0/4' },
+      { group: 'Europe', label: 'Reykjavik (IS)', city: 'REYKJAVIK', tz: 'GMT0' },
+      { group: 'Americas', label: 'New York (US)', city: 'NEW YORK', tz: 'EST5EDT,M3.2.0,M11.1.0' },
+      { group: 'Americas', label: 'Toronto (CA)', city: 'TORONTO', tz: 'EST5EDT,M3.2.0,M11.1.0' },
+      { group: 'Americas', label: 'Chicago (US)', city: 'CHICAGO', tz: 'CST6CDT,M3.2.0,M11.1.0' },
+      { group: 'Americas', label: 'Denver (US)', city: 'DENVER', tz: 'MST7MDT,M3.2.0,M11.1.0' },
+      { group: 'Americas', label: 'Los Angeles (US)', city: 'LOS ANGELES', tz: 'PST8PDT,M3.2.0,M11.1.0' },
+      { group: 'Americas', label: 'Mexico City (MX)', city: 'MEXICO CITY', tz: 'CST6' },
+      { group: 'Americas', label: 'São Paulo (BR)', city: 'SAO PAULO', tz: 'BRT3' },
+      { group: 'Americas', label: 'Buenos Aires (AR)', city: 'B. AIRES', tz: 'ART3' },
+      { group: 'Asia & Pacific', label: 'Tokyo (JP)', city: 'TOKYO', tz: 'JST-9' },
+      { group: 'Asia & Pacific', label: 'Seoul (KR)', city: 'SEOUL', tz: 'KST-9' },
+      { group: 'Asia & Pacific', label: 'Singapore (SG)', city: 'SINGAPORE', tz: 'SGT-8' },
+      { group: 'Asia & Pacific', label: 'Hong Kong (HK)', city: 'HONG KONG', tz: 'HKT-8' },
+      { group: 'Asia & Pacific', label: 'Bangkok (TH)', city: 'BANGKOK', tz: 'ICT-7' },
+      { group: 'Asia & Pacific', label: 'Sydney (AU)', city: 'SYDNEY', tz: 'AEST-10AEDT,M10.1.0,M4.1.0/3' },
+      { group: 'Asia & Pacific', label: 'Auckland (NZ)', city: 'AUCKLAND', tz: 'NZST-12NZDT,M9.5.0,M4.1.0/3' },
+      { group: 'Middle East & Africa', label: 'Dubai (AE)', city: 'DUBAI', tz: 'GST-4' },
+      { group: 'Middle East & Africa', label: 'Istanbul (TR)', city: 'ISTANBUL', tz: 'TRT-3' },
+      { group: 'Middle East & Africa', label: 'Nairobi (KE)', city: 'NAIROBI', tz: 'EAT-3' },
+      { group: 'Middle East & Africa', label: 'Cape Town (ZA)', city: 'CAPE TOWN', tz: 'SAST-2' }
+    ];
+
+    function populateCityPresets() {
+      const sel = $('cfg-city-preset');
+      if (!sel) return;
+      const groups = new Map();
+      CITY_PRESETS.forEach((p, idx) => {
+        if (!groups.has(p.group)) {
+          const og = document.createElement('optgroup');
+          og.label = p.group;
+          groups.set(p.group, og);
+          sel.appendChild(og);
+        }
+        const opt = document.createElement('option');
+        opt.value = String(idx);
+        opt.textContent = p.label;
+        groups.get(p.group).appendChild(opt);
+      });
+    }
+
+    function syncCityPresetDropdown(city, tz) {
+      const sel = $('cfg-city-preset');
+      if (!sel) return;
+      const upper = String(city || '').toUpperCase().trim();
+      const idx = CITY_PRESETS.findIndex(p => p.city === upper && (!tz || p.tz === tz));
+      sel.value = idx >= 0 ? String(idx) : '';
+    }
+
+    function onCityPresetSelected() {
+      const raw = $('cfg-city-preset').value;
+      if (raw === '') return;
+      const p = CITY_PRESETS[parseInt(raw, 10)];
+      if (!p) return;
+      applyPreset(p.city, p.tz);
+      setFormDirty(true);
+      $('setup-msg').textContent = 'Applied preset: ' + p.label + ' (' + p.tz + '). Click Save Directly to Watch.';
+    }
+
+    function useBrowserTimezone() {
+      const iana = (Intl.DateTimeFormat && Intl.DateTimeFormat().resolvedOptions().timeZone) || '';
+      const posix = IANA_TO_POSIX_TZ[iana];
+      if (!posix) {
+        $('setup-msg').textContent = iana
+          ? ('Detected browser zone "' + iana + '" (not in offline table — pick a city preset or type POSIX TZ).')
+          : 'Could not detect browser timezone. Pick a city preset instead.';
+        return;
+      }
+      $('cfg-tz').value = posix;
+      if (iana.includes('/')) {
+        const guess = iana.split('/').pop().replace(/_/g, ' ').toUpperCase().slice(0, 11);
+        $('cfg-city').value = guess;
+        $('hero-city').textContent = guess;
+      }
+      syncCityPresetDropdown($('cfg-city').value, $('cfg-tz').value);
+      setFormDirty(true);
+      $('setup-msg').textContent = 'Detected timezone ' + iana + ' (' + posix + '). Click Save Directly to Watch.';
+    }
+
+    function stopAutoRefresh() {
+      if (autoRefreshTimer !== null) {
+        clearInterval(autoRefreshTimer);
+        autoRefreshTimer = null;
+      }
+      const btn = $('btn-auto-refresh');
+      if (btn) {
+        btn.textContent = 'Auto-Refresh: OFF';
+        btn.setAttribute('aria-pressed', 'false');
+      }
+    }
+
+    function toggleAutoRefresh() {
+      if (autoRefreshTimer !== null) {
+        stopAutoRefresh();
+        return;
+      }
+      if (!serialPort && !httpBase) {
+        $('t-health').textContent = 'Connect via USB or HTTP Portal first to enable Auto-Refresh.';
+        return;
+      }
+      const btn = $('btn-auto-refresh');
+      if (btn) {
+        btn.textContent = 'Auto-Refresh: ON (2s)';
+        btn.setAttribute('aria-pressed', 'true');
+      }
+      autoRefreshTimer = setInterval(async () => {
+        if (!serialPort && !httpBase) {
+          stopAutoRefresh();
+          return;
+        }
+        if (autoRefreshInFlight) return;
+        autoRefreshInFlight = true;
+        try {
+          await refreshTelemetry();
+        } finally {
+          autoRefreshInFlight = false;
+        }
+      }, 2000);
+    }
 
     function applyTheme(mode) {
       const dark = mode === 'dark';
@@ -793,8 +969,18 @@
       for (const id of ids) {
         const el = $(id);
         if (!el) continue;
-        el.addEventListener('input', () => setFormDirty(true));
-        el.addEventListener('change', () => setFormDirty(true));
+        el.addEventListener('input', () => {
+          if (id === 'cfg-city' || id === 'cfg-tz') {
+            syncCityPresetDropdown($('cfg-city').value, $('cfg-tz').value);
+          }
+          setFormDirty(true);
+        });
+        el.addEventListener('change', () => {
+          if (id === 'cfg-city' || id === 'cfg-tz') {
+            syncCityPresetDropdown($('cfg-city').value, $('cfg-tz').value);
+          }
+          setFormDirty(true);
+        });
       }
     }
 
@@ -905,6 +1091,7 @@
           renderStationEditor();
         }
         setFormDirty(true);
+        syncCityPresetDropdown($('cfg-city').value, $('cfg-tz').value);
         $('setup-msg').textContent = 'Imported backup JSON (saved passwords kept for matching SSIDs). Click Save Directly to Watch.';
       } catch (e) {
         $('setup-msg').textContent = 'Import failed: ' + e.message;
@@ -1184,6 +1371,7 @@
       card.style.display = 'flex';
     }
 
+    populateCityPresets();
     initTheme();
     wireDirtyListeners();
 
@@ -1326,6 +1514,7 @@
       try { if (w) w.releaseLock(); } catch (_) {}
       try { if (p) await p.close(); } catch (_) {}
       setConnBadge(httpBase ? ('HTTP ' + httpBase.replace(/^https?:\/\//, '')) : 'Not connected', !!httpBase);
+      if (!httpBase) stopAutoRefresh();
       $('btn-usb').textContent = 'USB Link (Chrome/Edge)';
     }
 
@@ -1539,6 +1728,7 @@
         stationsList = cf.stations.map(s => ({ name: s.name || '', url: s.url || '' }));
       }
       activeStationIdx = cf.active_station ?? 0;
+      syncCityPresetDropdown(cf.city, cf.tz);
       renderStationEditor();
       setFormDirty(false);
     }

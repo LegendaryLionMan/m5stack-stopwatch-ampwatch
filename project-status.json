@@ -3,11 +3,11 @@
   "kind": "project",
   "stage": "05",
   "focus": "Ready for v1.1.0 release distribution, CI verification, and subjective wrist playback validation.",
-  "template_revision": "f378a1afa5877dc38b9c7846a5ab80148971f017",
+  "template_revision": "2afc480bf35f3964e52ad453ac36b4fd5f807603",
   "boilerplate": {
     "repo": "LegendaryLionMan/legendarylionman-m5stack-stopwatch-boilerplate",
-    "version": "1.7.11",
-    "revision": "f378a1afa5877dc38b9c7846a5ab80148971f017",
+    "version": "1.7.13",
+    "revision": "2afc480bf35f3964e52ad453ac36b4fd5f807603",
     "synced_at": "2026-12-23"
   },
   "quick_reference": "quick-reference.html",
@@ -53,7 +53,7 @@
   ],
   "qa_gallery_mode": "dials-only",
   "blueprints": {
-    "BP-01": "1.0",
+    "BP-01": "1.1",
     "BP-02": "1.0"
   }
 }

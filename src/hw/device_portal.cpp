@@ -132,6 +132,10 @@ pre{background:#020617;border:1px solid #1e293b;border-radius:8px;padding:10px;o
   </div>
   <div class="card">
     <h2>Watch &amp; Wi-Fi Configuration (NVS)</h2>
+    <label for="city_preset">City / Timezone Preset</label>
+    <select id="city_preset" onchange="applyCityPreset()">
+      <option value="">-- Choose a city preset --</option>
+    </select>
     <div class="row">
       <div><label>City / Label (max 11)</label><input id="city" maxlength="11"></div>
       <div><label>POSIX Timezone</label><input id="tz"></div>
@@ -180,6 +184,41 @@ let sessionToken = '';
 let stationsState = [];
 let wifiNetworks = [];
 let editingWifiIdx = -1;
+
+const CITIES = [
+  ['Zurich','ZURICH','CET-1CEST,M3.5.0,M10.5.0/3'],
+  ['Geneva','GENEVA','CET-1CEST,M3.5.0,M10.5.0/3'],
+  ['London','LONDON','GMT0BST,M3.5.0/1,M10.5.0'],
+  ['Lisbon','LISBON','WET0WEST,M3.5.0/1,M10.5.0'],
+  ['Madrid','MADRID','CET-1CEST,M3.5.0,M10.5.0/3'],
+  ['Paris','PARIS','CET-1CEST,M3.5.0,M10.5.0/3'],
+  ['Berlin','BERLIN','CET-1CEST,M3.5.0,M10.5.0/3'],
+  ['New York','NEW YORK','EST5EDT,M3.2.0,M11.1.0'],
+  ['Chicago','CHICAGO','CST6CDT,M3.2.0,M11.1.0'],
+  ['Los Angeles','LOS ANGELES','PST8PDT,M3.2.0,M11.1.0'],
+  ['Sao Paulo','SAO PAULO','BRT3'],
+  ['Tokyo','TOKYO','JST-9'],
+  ['Singapore','SINGAPORE','SGT-8'],
+  ['Sydney','SYDNEY','AEST-10AEDT,M10.1.0,M4.1.0/3']
+];
+(function(){
+  const sel = $('city_preset');
+  CITIES.forEach((c, i) => {
+    const o = document.createElement('option');
+    o.value = String(i);
+    o.textContent = c[0];
+    sel.appendChild(o);
+  });
+})();
+
+function applyCityPreset(){
+  const v = $('city_preset').value;
+  if (v === '') return;
+  const c = CITIES[parseInt(v, 10)];
+  if (!c) return;
+  $('city').value = c[1];
+  $('tz').value = c[2];
+}
 
 function authHeaders(extra){
   const h = Object.assign({}, extra || {});
@@ -422,6 +461,8 @@ async function loadAll(){
   renderStatus(st);
   $('city').value = cf.city || '';
   $('tz').value = cf.tz || '';
+  const matchCity = CITIES.findIndex(c => c[1] === String(cf.city || '').toUpperCase().trim() && (!cf.tz || c[2] === cf.tz));
+  $('city_preset').value = matchCity >= 0 ? String(matchCity) : '';
   if (Array.isArray(cf.wifi_networks)) {
     wifiNetworks = cf.wifi_networks.slice(0, 5).map(n => ({
       ssid: n.ssid || '', hasPass: !!n.has_pass, pass: '', clearPass: !n.has_pass

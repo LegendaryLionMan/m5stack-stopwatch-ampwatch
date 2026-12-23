@@ -1,7 +1,7 @@
 # BP-01: QRC Light/Dark SVG Theme Toggle & Offline UX Pack
 
 - **Blueprint-ID:** `BP-01`
-- **Blueprint-Version:** `1.0`
+- **Blueprint-Version:** `1.1`
 - **Applies-To:** `quick-reference.html` and `companion/index.html` (all StopWatch apps)
 
 This blueprint upgrades an app's offline Owner Quick Reference Card (`quick-reference.html`) and optional setup companion with accessible light/dark theming and day-to-day setup ergonomics without adding external CDNs or breaking 1-page print output.
@@ -87,6 +87,11 @@ Place one button in the top navigation or hero actions bar. Mark **both** inline
 4. **Password-free JSON Backup / Restore**: Export settings, presets, and saved Wi-Fi SSIDs (strictly **omitting** Wi-Fi passwords and SoftAP keys) to a downloadable `.json` file. Import merges SSIDs without wiping stored passwords for unchanged networks and marks the form dirty.
 5. **`.txt` Live Log Export & Header Snippet Copy**: Add a button downloading the live log ring as a timestamped `.txt` file, plus a `Copy Snippet` button next to the offline `watch_config.h` preview (`navigator.clipboard.writeText` with text-selection fallback).
 6. **USB-only SoftAP QR SVG Card**: When connected via **USB Serial** and `get_status` reports `ap === true` with `ap_pass` / `setup_key`, render an inline `WIFI:T:WPA;S:<ssid>;P:<pass>;;` QR code SVG (`aria-label="Watch Wi-Fi hotspot QR code"`). **Never** expose `ap_pass` or `setup_key` over HTTP `/api/status`.
+7. **World City / Timezone `<optgroup>` Dropdown & Offline Browser IANA → POSIX TZ Detection**:
+   - Group a 34-city catalog (`Europe`, `Americas`, `Asia & Pacific`, `Middle East & Africa`) inside `<select id="cfg-city-preset">` with `<optgroup>` headings, filling dial label, optional `lat`/`lon`, and POSIX `TZ`.
+   - Pair with a `Use Browser Timezone` button (or `Use My Location` for weather apps) reading `Intl.DateTimeFormat().resolvedOptions().timeZone` through an offline `IANA_TO_POSIX_TZ` dictionary (zero external APIs). Sync the dropdown on config load, backup import, and manual city/TZ edits.
+   - Mirror a compact 14-city `<select id="city_preset">` inside embedded SoftAP portal HTML (`kPortalHtml`).
+8. **Live Telemetry Auto-Refresh Toggle**: Add an `Auto-Refresh: OFF / ON (2s)` button with `aria-pressed` in the Live Telemetry tab. Guard polling with an `autoRefreshInFlight` flag so slow USB/HTTP responses never overlap, and call `stopAutoRefresh()` whenever USB or HTTP disconnects.
 
 ---
 
