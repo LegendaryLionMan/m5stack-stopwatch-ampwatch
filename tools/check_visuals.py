@@ -173,7 +173,8 @@ def update(card, refresh):
             file.write_text(text, encoding="utf-8", newline="\n")
     for file, text in expected.items():
         require(read(file) == text, "Regenerate map in " + file.name)
-    require(size(png)[0] == 2480, "Expected a 2x README map")
+    map_w, map_h = size(png)
+    require(map_w == 2480 and map_h >= 600, "Expected a 2x README map")
     return fingerprint(png, CONFIG, CSS, dial)
 
 
