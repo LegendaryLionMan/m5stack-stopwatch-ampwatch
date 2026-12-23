@@ -791,13 +791,13 @@ bool execute_and_queue_action(JsonString name, JsonVariantConst req_obj,
     std::unique_ptr<WatchConfig> next(new (std::nothrow) WatchConfig(*ctx.config));
     if (!next) return fail(500, "no_mem");
     PortalAction act = PortalAction::AlarmToggle;
-    if (strcmp(name, "alarm_toggle") == 0) {
+    if (name == "alarm_toggle") {
       next->alarm_enabled = !next->alarm_enabled;
       act = PortalAction::AlarmToggle;
-    } else if (strcmp(name, "alarm_hour") == 0) {
+    } else if (name == "alarm_hour") {
       alarm_cycle_hour(next.get());
       act = PortalAction::AlarmHour;
-    } else if (strcmp(name, "alarm_min") == 0) {
+    } else if (name == "alarm_min") {
       alarm_cycle_minute_step(next.get(), 5);
       act = PortalAction::AlarmMin;
     } else {

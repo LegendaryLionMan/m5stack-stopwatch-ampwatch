@@ -19,6 +19,7 @@ class BlueprintsTests(unittest.TestCase):
         self.assertIn("BP-01", ids)
         self.assertIn("BP-02", ids)
         self.assertIn("BP-03", ids)
+        self.assertIn("BP-04", ids)
         for bp in bps:
             self.assertEqual(
                 boilerplate_upgrade.classify_path(bp["path"], manifest),
@@ -27,6 +28,10 @@ class BlueprintsTests(unittest.TestCase):
             )
             self.assertTrue(bp["version"])
             self.assertTrue(bp["title"])
+            checks = project.parse_blueprint_checks(ROOT / bp["path"])
+            self.assertGreater(
+                len(checks), 0, f"Blueprint {bp['id']} must include ```json bp-verify checks."
+            )
 
     def test_mark_and_unmark_blueprint_in_temp_project(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -48,9 +53,17 @@ class BlueprintsTests(unittest.TestCase):
             bp_dir = root / "04. Documentation" / "BLUEPRINTS"
             bp_dir.mkdir(parents=True)
             (bp_dir / "BP-01-demo.md").write_text(
-                "# BP-01: Demo Blueprint\n\n- **Blueprint-ID:** `BP-01`\n- **Blueprint-Version:** `1.2`\n",
+                "# BP-01: Demo Blueprint\n\n"
+                "- **Blueprint-ID:** `BP-01`\n"
+                "- **Blueprint-Version:** `1.2`\n\n"
+                "```json bp-verify\n"
+                '{"checks":[{"label":"demo feature","paths":["feature.txt"],"patterns":["FEATURE_OK"]}]}\n'
+                "```\n",
                 encoding="utf-8",
             )
+            with self.assertRaises(ValueError):
+                project.mark_blueprint(root, "BP-01")
+            (root / "feature.txt").write_text("FEATURE_OK\n", encoding="utf-8")
             res = project.mark_blueprint(root, "BP-01")
             self.assertEqual(res["blueprints"]["BP-01"], "1.2")
             loaded = project.read_status(root)
@@ -58,6 +71,11 @@ class BlueprintsTests(unittest.TestCase):
             listing = project.blueprint_status_list(root)
             self.assertEqual(listing[0]["status"], "applied")
             self.assertEqual(listing[0]["applied_version"], "1.2")
+            self.assertEqual(project.verify_applied_blueprints(root), [])
+            (root / "feature.txt").write_text("MISSING\n", encoding="utf-8")
+            errs = project.verify_applied_blueprints(root)
+            self.assertEqual(len(errs), 1)
+            self.assertIn("FEATURE_OK", errs[0])
             res2 = project.unmark_blueprint(root, "BP-01")
             self.assertNotIn("BP-01", res2.get("blueprints", {}))
 

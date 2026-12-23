@@ -1,7 +1,7 @@
 # BP-01: QRC Light/Dark SVG Theme Toggle & Offline UX Pack
 
 - **Blueprint-ID:** `BP-01`
-- **Blueprint-Version:** `1.1`
+- **Blueprint-Version:** `1.2`
 - **Applies-To:** `quick-reference.html` and `companion/index.html` (all StopWatch apps)
 
 This blueprint upgrades an app's offline Owner Quick Reference Card (`quick-reference.html`) and optional setup companion with accessible light/dark theming and day-to-day setup ergonomics without adding external CDNs or breaking 1-page print output.
@@ -92,6 +92,7 @@ Place one button in the top navigation or hero actions bar. Mark **both** inline
    - Pair with a `Use Browser Timezone` button (or `Use My Location` for weather apps) reading `Intl.DateTimeFormat().resolvedOptions().timeZone` through an offline `IANA_TO_POSIX_TZ` dictionary (zero external APIs). Sync the dropdown on config load, backup import, and manual city/TZ edits.
    - Mirror a compact 14-city `<select id="city_preset">` inside embedded SoftAP portal HTML (`kPortalHtml`).
 8. **Live Telemetry Auto-Refresh Toggle**: Add an `Auto-Refresh: OFF / ON (2s)` button with `aria-pressed` in the Live Telemetry tab. Guard polling with an `autoRefreshInFlight` flag so slow USB/HTTP responses never overlap, and call `stopAutoRefresh()` whenever USB or HTTP disconnects.
+9. **Keyboard Shortcuts**: Add a `document.addEventListener('keydown', ...)` handler supporting `Ctrl/Cmd+S` (save config when the Setup tab is active), `Alt+1..N` (switch tabs via `switchToTab()`), and `Esc` (cancel active Wi-Fi row edit). Avoid intercepting plain single-letter simulator shortcuts when focus is inside `INPUT`, `TEXTAREA`, or `SELECT`.
 
 ---
 
@@ -102,3 +103,44 @@ Place one button in the top navigation or hero actions bar. Mark **both** inline
 - [ ] `python tools/security_audit.py` reports `0` findings (no CDNs, no secrets in backup export).
 - [ ] `node --test "03. Testing/companion/companion.test.cjs"` passes (when companion exists), including hotspot `localStorage.length === 0`.
 - [ ] Record adoption: `python tools/project.py blueprints --mark BP-01`.
+
+---
+
+## 5. Machine-Verifiable Requirements
+
+```json bp-verify
+{
+  "checks": [
+    {
+      "label": "quick-reference.html implements theme toggle, world TZ, auto-refresh, backup, QR, and shortcuts",
+      "paths": ["quick-reference.html"],
+      "patterns": [
+        "id=\"btn-theme\"",
+        "function toggleTheme",
+        "id=\"cfg-city-preset\"",
+        "IANA_TO_POSIX_TZ",
+        "id=\"btn-auto-refresh\"",
+        "autoRefreshInFlight",
+        "stopAutoRefresh",
+        "exportConfigBackup",
+        "importConfigBackup",
+        "downloadLogs",
+        "copyHeaderSnippet",
+        "WIFI:T:WPA",
+        "addEventListener\\(\\s*['\"]keydown['\"]",
+        "ctrlKey",
+        "altKey",
+        "Escape"
+      ]
+    },
+    {
+      "label": "device_portal.cpp includes compact city_preset dropdown",
+      "paths": [
+        "src/hw/device_portal.cpp",
+        "02. Implementation/firmware/src/hw/device_portal.cpp"
+      ],
+      "patterns": ["city_preset"]
+    }
+  ]
+}
+```

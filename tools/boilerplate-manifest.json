@@ -24,6 +24,7 @@
     "tools/release_package.py",
     "tools/flash_update.py",
     "tools/png_inspect.py",
+    "tools/fw_version_flags.py",
     "03. Testing/host/**",
     ".github/workflows/auto-release.yml",
     ".github/workflows/dependency-review.yml",
