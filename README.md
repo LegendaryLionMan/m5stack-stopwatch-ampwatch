@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/LegendaryLionMan/m5stack-stopwatch-ampwatch/releases/tag/v1.2.3"><img src="https://img.shields.io/badge/release-v1.2.3-f0c53c?style=for-the-badge" alt="Release v1.2.3"></a>
+  <a href="https://github.com/LegendaryLionMan/m5stack-stopwatch-ampwatch/releases/tag/v1.2.4"><img src="https://img.shields.io/badge/release-v1.2.4-f0c53c?style=for-the-badge" alt="Release v1.2.4"></a>
   <a href="https://github.com/LegendaryLionMan/m5stack-stopwatch-ampwatch/actions/workflows/verify.yml"><img src="https://img.shields.io/github/actions/workflow/status/LegendaryLionMan/m5stack-stopwatch-ampwatch/verify.yml?branch=main&amp;style=for-the-badge&amp;label=CI" alt="CI Status"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-38bdf8?style=for-the-badge" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/hardware-M5Stack%20StopWatch%20(ESP32--S3)-0f1b2e?style=for-the-badge" alt="ESP32-S3">
@@ -172,7 +172,7 @@ pio device monitor -p COM3 -b 115200
 
 AMP Watch follows [Semantic Versioning](https://semver.org/) (`vMAJOR.MINOR.PATCH`) via annotated Git tags and [GitHub Releases](https://github.com/LegendaryLionMan/m5stack-stopwatch-ampwatch/releases):
 
-- Current release: **[`v1.2.3`](https://github.com/LegendaryLionMan/m5stack-stopwatch-ampwatch/releases/tag/v1.2.3)** — attaches `ampwatch-v1.2.3-factory.bin` (`0x0` full flash), `ampwatch-v1.2.3-firmware.bin` (`0x10000` app update), `quick-reference.html`, and `SHA256SUMS.txt`.
+- Current release: **[`v1.2.4`](https://github.com/LegendaryLionMan/m5stack-stopwatch-ampwatch/releases/tag/v1.2.4)** — attaches `ampwatch-v1.2.4-factory.bin` (`0x0` full flash), `ampwatch-v1.2.4-firmware.bin` (`0x10000` app update), `quick-reference.html`, and `SHA256SUMS.txt`.
 - Packaging &amp; publishing guide: [`05. Go-Live/RELEASE.md`](05.%20Go-Live/RELEASE.md) &amp; [`.github/workflows/release.yml`](.github/workflows/release.yml).
 
 ## License
