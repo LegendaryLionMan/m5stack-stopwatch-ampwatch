@@ -52,6 +52,7 @@
     "04. Documentation/GLOSSARY.md",
     "04. Documentation/SKILLS.md",
     "04. Documentation/M5STACK-ECOSYSTEM.md",
+    "04. Documentation/BLUEPRINTS/**",
     ".agents/skills/**",
     ".github/skills/**",
     "tools/check_visuals.py",

@@ -17,6 +17,15 @@
 // Personal network fallbacks (NVS overrides these once configured in Web/USB Hub).
 #define WATCH_WIFI_SSID ""
 #define WATCH_WIFI_PASSWORD ""
+// Optional extra Wi-Fi networks for strongest-RSSI roaming (up to 5 total):
+// #define WATCH_WIFI_SSID_2 ""
+// #define WATCH_WIFI_PASSWORD_2 ""
+// #define WATCH_WIFI_SSID_3 ""
+// #define WATCH_WIFI_PASSWORD_3 ""
+// #define WATCH_WIFI_SSID_4 ""
+// #define WATCH_WIFI_PASSWORD_4 ""
+// #define WATCH_WIFI_SSID_5 ""
+// #define WATCH_WIFI_PASSWORD_5 ""
 
 // POSIX TZ string (Central European daylight saving time shown here).
 #define WATCH_TIMEZONE "CET-1CEST,M3.5.0,M10.5.0/3"

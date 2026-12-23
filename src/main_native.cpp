@@ -521,6 +521,83 @@ bool run_tests() {
           valid_ws_ok && legacy_flat_ok && bad_frames_rejected,
           &passed, &failed);
 
+    // Multi-Wi-Fi storage, deduplication, rename-safe password isolation & RSSI ranking (BP-02).
+    watch::WatchConfig mcfg;
+    const char multi_set[] =
+        "{\"wifi_networks\":["
+        "{\"ssid\":\"HomeNet\",\"pass\":\"secret123\"},"
+        "{\"ssid\":\"CafeGuest\",\"clear_pass\":true},"
+        "{\"ssid\":\"HomeNet\",\"pass\":\"ignored_dup\"},"
+        "{\"ssid\":\"Office5G\",\"pass\":\"officepw\"}]}";
+    char merr[40] = {};
+    const bool multi_ok =
+        watch::parse_watch_config_json(multi_set, sizeof(multi_set) - 1U, &mcfg,
+                                       true, merr, sizeof(merr)) &&
+        mcfg.wifi_network_count == 3U &&
+        strcmp(mcfg.wifi_networks[0].ssid, "HomeNet") == 0 &&
+        strcmp(mcfg.wifi_networks[0].password, "secret123") == 0 &&
+        strcmp(mcfg.wifi_networks[1].ssid, "CafeGuest") == 0 &&
+        mcfg.wifi_networks[1].password[0] == '\0' &&
+        strcmp(mcfg.wifi_networks[2].ssid, "Office5G") == 0 &&
+        strcmp(mcfg.wifi_networks[2].password, "officepw") == 0 &&
+        strcmp(mcfg.wifi_ssid, "HomeNet") == 0 &&
+        watch::has_saved_wifi(mcfg);
+
+    // Rename-safe password isolation + preserving password on unchanged SSID.
+    const char multi_rename[] =
+        "{\"wifi_networks\":["
+        "{\"ssid\":\"HomeNet\"},"
+        "{\"ssid\":\"OfficeRenamed\"}]}";
+    const bool rename_safe =
+        watch::parse_watch_config_json(multi_rename, sizeof(multi_rename) - 1U, &mcfg,
+                                       true, merr, sizeof(merr)) &&
+        mcfg.wifi_network_count == 2U &&
+        strcmp(mcfg.wifi_networks[0].password, "secret123") == 0 &&
+        strcmp(mcfg.wifi_networks[1].ssid, "OfficeRenamed") == 0 &&
+        mcfg.wifi_networks[1].password[0] == '\0';
+
+    // >5 networks rejected.
+    const char too_many[] =
+        "{\"wifi_networks\":["
+        "{\"ssid\":\"A\"},{\"ssid\":\"B\"},{\"ssid\":\"C\"},"
+        "{\"ssid\":\"D\"},{\"ssid\":\"E\"},{\"ssid\":\"F\"}]}";
+    const bool cap_enforced =
+        !watch::parse_watch_config_json(too_many, sizeof(too_many) - 1U, &mcfg,
+                                        true, merr, sizeof(merr)) &&
+        strcmp(merr, "too_many_wifi_networks") == 0;
+
+    // Masked JSON export hides password and emits has_pass.
+    char mjson[3072] = {};
+    const bool multi_masked_ok =
+        watch::format_watch_config_json(mcfg, true, mjson, sizeof(mjson), false) &&
+        strstr(mjson, "secret123") == nullptr &&
+        strstr(mjson, "\"has_pass\":true") != nullptr &&
+        strstr(mjson, "\"has_pass\":false") != nullptr;
+
+    // Strongest-RSSI ranking with duplicate BSSID max selection.
+    watch::ScannedNetwork scans[4] = {};
+    snprintf(scans[0].ssid, sizeof(scans[0].ssid), "StrangerNet"); scans[0].rssi = -30;
+    snprintf(scans[1].ssid, sizeof(scans[1].ssid), "HomeNet"); scans[1].rssi = -82;
+    snprintf(scans[2].ssid, sizeof(scans[2].ssid), "OfficeRenamed"); scans[2].rssi = -58;
+    snprintf(scans[3].ssid, sizeof(scans[3].ssid), "HomeNet"); scans[3].rssi = -45;
+    uint8_t ranked_idx[watch::kMaxWifiNetworks] = {};
+    int8_t ranked_rssi[watch::kMaxWifiNetworks] = {};
+    const size_t ranked_n = watch::rank_matching_wifi_networks(
+        mcfg, scans, 4, ranked_idx, ranked_rssi, watch::kMaxWifiNetworks);
+    const bool rssi_ok =
+        ranked_n == 2U &&
+        ranked_idx[0] == 0U && ranked_rssi[0] == -45 &&
+        ranked_idx[1] == 1U && ranked_rssi[1] == -58;
+
+    watch::WatchConfig mcfg2 = mcfg;
+    const bool eq_ok = watch::wifi_networks_equal(mcfg, mcfg2);
+    mcfg2.wifi_networks[0].password[0] = 'X';
+    const bool neq_ok = !watch::wifi_networks_equal(mcfg, mcfg2);
+
+    check("supports multi-Wi-Fi normalization, masking, rename safety, and strongest-RSSI ranking",
+          multi_ok && rename_safe && cap_enforced && multi_masked_ok && rssi_ok && eq_ok && neq_ok,
+          &passed, &failed);
+
     printf("Feature tests: %u passed, %u failed.\n", passed, failed);
     return failed == 0;
 }

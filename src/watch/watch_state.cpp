@@ -418,6 +418,7 @@ const char * find_substr_ci(const char * haystack, const char * needle) {
 WatchConfig::WatchConfig() {
     station_count = populate_default_stations(stations, kMaxStations);
     active_station = 0;
+    normalize_wifi_networks(this);
 }
 
 bool valid_date(int year, int month, int day) {
@@ -964,6 +965,152 @@ void copy_recent_logs_to_state(State * state) {
     }
 }
 
+namespace {
+
+// Stack-safe helper (~490 B vs ~3.3 KiB full WatchConfig).
+uint8_t extract_normalized_wifi(const WatchConfig & cfg,
+                                WifiCredential out[kMaxWifiNetworks]) {
+    memset(out, 0, sizeof(WifiCredential) * kMaxWifiNetworks);
+    uint8_t in_count = cfg.wifi_network_count <= kMaxWifiNetworks
+                           ? cfg.wifi_network_count
+                           : static_cast<uint8_t>(kMaxWifiNetworks);
+    WifiCredential fallback_single{};
+    const WifiCredential * src = cfg.wifi_networks;
+    if (in_count == 0U && cfg.wifi_ssid[0] != '\0') {
+        snprintf(fallback_single.ssid, sizeof(fallback_single.ssid), "%s", cfg.wifi_ssid);
+        snprintf(fallback_single.password, sizeof(fallback_single.password), "%s", cfg.wifi_password);
+        src = &fallback_single;
+        in_count = 1U;
+    }
+
+    uint8_t out_count = 0U;
+    for (uint8_t i = 0U; i < in_count; ++i) {
+        if (src[i].ssid[0] == '\0') continue;
+        bool dup = false;
+        for (uint8_t j = 0U; j < out_count; ++j) {
+            if (strcmp(out[j].ssid, src[i].ssid) == 0) {
+                dup = true;
+                break;
+            }
+        }
+        if (dup) continue;
+        snprintf(out[out_count].ssid, sizeof(out[out_count].ssid), "%s", src[i].ssid);
+        snprintf(out[out_count].password, sizeof(out[out_count].password), "%s", src[i].password);
+        ++out_count;
+    }
+    return out_count;
+}
+
+}  // namespace
+
+void normalize_wifi_networks(WatchConfig * cfg) {
+    if (cfg == nullptr) return;
+    WifiCredential compacted[kMaxWifiNetworks] = {};
+    const uint8_t out_count = extract_normalized_wifi(*cfg, compacted);
+    for (size_t i = 0; i < kMaxWifiNetworks; ++i) {
+        if (i < out_count) {
+            cfg->wifi_networks[i] = compacted[i];
+        } else {
+            memset(&cfg->wifi_networks[i], 0, sizeof(cfg->wifi_networks[i]));
+        }
+    }
+    cfg->wifi_network_count = out_count;
+    if (out_count > 0U) {
+        snprintf(cfg->wifi_ssid, sizeof(cfg->wifi_ssid), "%s", cfg->wifi_networks[0].ssid);
+        snprintf(cfg->wifi_password, sizeof(cfg->wifi_password), "%s", cfg->wifi_networks[0].password);
+    } else {
+        cfg->wifi_ssid[0] = '\0';
+        cfg->wifi_password[0] = '\0';
+    }
+}
+
+bool has_saved_wifi(const WatchConfig & cfg) {
+    const uint8_t n = cfg.wifi_network_count <= kMaxWifiNetworks
+                          ? cfg.wifi_network_count
+                          : static_cast<uint8_t>(kMaxWifiNetworks);
+    for (uint8_t i = 0U; i < n; ++i) {
+        if (cfg.wifi_networks[i].ssid[0] != '\0') return true;
+    }
+    return cfg.wifi_ssid[0] != '\0';
+}
+
+bool wifi_networks_equal(const WatchConfig & a, const WatchConfig & b) {
+    WifiCredential na[kMaxWifiNetworks] = {};
+    WifiCredential nb[kMaxWifiNetworks] = {};
+    const uint8_t ca = extract_normalized_wifi(a, na);
+    const uint8_t cb = extract_normalized_wifi(b, nb);
+    if (ca != cb) return false;
+    for (uint8_t i = 0U; i < ca; ++i) {
+        if (strcmp(na[i].ssid, nb[i].ssid) != 0 ||
+            strcmp(na[i].password, nb[i].password) != 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
+size_t rank_matching_wifi_networks(const WatchConfig & cfg,
+                                   const ScannedNetwork * scanned,
+                                   size_t scanned_count,
+                                   uint8_t * out_indices,
+                                   int8_t * out_rssi,
+                                   size_t max_out) {
+    if (scanned == nullptr || scanned_count == 0U || max_out == 0U) {
+        return 0U;
+    }
+    WifiCredential saved[kMaxWifiNetworks] = {};
+    const uint8_t saved_count = extract_normalized_wifi(cfg, saved);
+    if (saved_count == 0U) return 0U;
+
+    struct RankedCandidate {
+        uint8_t slot = 0U;
+        int32_t rssi = -127;
+    };
+    RankedCandidate matches[kMaxWifiNetworks] = {};
+    size_t match_count = 0U;
+
+    for (uint8_t i = 0U; i < saved_count; ++i) {
+        bool found = false;
+        int32_t best_rssi = -127;
+        for (size_t j = 0U; j < scanned_count; ++j) {
+            if (scanned[j].ssid[0] == '\0') continue;
+            if (strcmp(saved[i].ssid, scanned[j].ssid) == 0) {
+                if (!found || scanned[j].rssi > best_rssi) {
+                    best_rssi = scanned[j].rssi;
+                    found = true;
+                }
+            }
+        }
+        if (found) {
+            matches[match_count].slot = i;
+            matches[match_count].rssi = best_rssi;
+            ++match_count;
+        }
+    }
+
+    for (size_t i = 1U; i < match_count; ++i) {
+        const RankedCandidate key = matches[i];
+        size_t j = i;
+        while (j > 0U && matches[j - 1U].rssi < key.rssi) {
+            matches[j] = matches[j - 1U];
+            --j;
+        }
+        matches[j] = key;
+    }
+
+    const size_t limit = match_count < max_out ? match_count : max_out;
+    for (size_t i = 0U; i < limit; ++i) {
+        if (out_indices != nullptr) out_indices[i] = matches[i].slot;
+        if (out_rssi != nullptr) {
+            int32_t clamped = matches[i].rssi;
+            if (clamped < -127) clamped = -127;
+            if (clamped > 0) clamped = 0;
+            out_rssi[i] = static_cast<int8_t>(clamped);
+        }
+    }
+    return limit;
+}
+
 bool parse_watch_config_json(const char * json, size_t length, WatchConfig * config,
                              bool allow_credentials, char * error_out,
                              size_t error_out_size) {
@@ -1015,67 +1162,178 @@ bool parse_watch_config_json(const char * json, size_t length, WatchConfig * con
     }
 
     if (allow_credentials) {
-        bool ssid_changed = false;
-        if (obj.containsKey("ssid") || obj.containsKey("wifi_ssid")) {
-            const JsonVariantConst v =
-                obj.containsKey("ssid") ? obj["ssid"] : obj["wifi_ssid"];
-            if (!v.is<const char *>()) {
-                set_error(error_out, error_out_size, "invalid_ssid");
+        normalize_wifi_networks(&candidate);
+        if (obj.containsKey("wifi_networks")) {
+            if (!obj["wifi_networks"].is<JsonArrayConst>()) {
+                set_error(error_out, error_out_size, "invalid_wifi_networks");
                 return false;
             }
-            const char * ssid = v.as<const char *>();
-            if (!is_valid_utf8_ssid(ssid, sizeof(candidate.wifi_ssid) - 1U)) {
-                set_error(error_out, error_out_size, "invalid_ssid");
+            JsonArrayConst arr = obj["wifi_networks"].as<JsonArrayConst>();
+            if (arr.size() > kMaxWifiNetworks) {
+                set_error(error_out, error_out_size, "too_many_wifi_networks");
                 return false;
             }
-            ssid_changed = (strcmp(candidate.wifi_ssid, ssid) != 0);
-            snprintf(candidate.wifi_ssid, sizeof(candidate.wifi_ssid), "%s", ssid);
-            if (ssid_changed || candidate.wifi_ssid[0] == '\0') {
-                candidate.wifi_password[0] = '\0';
-            }
-        }
-
-        bool clear_pass = false;
-        if (obj.containsKey("clear_pass") || obj.containsKey("wifi_open")) {
-            const JsonVariantConst v = obj.containsKey("clear_pass")
-                                           ? obj["clear_pass"]
-                                           : obj["wifi_open"];
-            if (!v.is<bool>()) {
-                set_error(error_out, error_out_size, "invalid_clear_pass");
-                return false;
-            }
-            clear_pass = v.as<bool>();
-            if (clear_pass) {
-                candidate.wifi_password[0] = '\0';
-            }
-        }
-
-        const char * pass_key = obj.containsKey("pass") ? "pass"
-                              : (obj.containsKey("password") ? "password"
-                              : (obj.containsKey("wifi_password") ? "wifi_password" : nullptr));
-        if (pass_key != nullptr) {
-            const JsonVariantConst v = obj[pass_key];
-            if (!v.is<const char *>()) {
-                set_error(error_out, error_out_size, "invalid_password");
-                return false;
-            }
-            const char * pass = v.as<const char *>();
-            if (!is_valid_wifi_password(pass, sizeof(candidate.wifi_password) - 1U)) {
-                set_error(error_out, error_out_size, "invalid_password");
-                return false;
-            }
-            if (pass[0] != '\0') {
-                if (candidate.wifi_ssid[0] == '\0') {
-                    set_error(error_out, error_out_size, "password_without_ssid");
+            WifiCredential parsed[kMaxWifiNetworks] = {};
+            uint8_t parsed_count = 0U;
+            for (JsonVariantConst item : arr) {
+                if (!item.is<JsonObjectConst>()) {
+                    set_error(error_out, error_out_size, "invalid_wifi_networks");
                     return false;
                 }
-                snprintf(candidate.wifi_password, sizeof(candidate.wifi_password),
-                         "%s", pass);
+                JsonObjectConst net = item.as<JsonObjectConst>();
+                if (!net["ssid"].is<const char *>()) {
+                    set_error(error_out, error_out_size, "invalid_ssid");
+                    return false;
+                }
+                const char * ssid = net["ssid"].as<const char *>();
+                if (ssid[0] == '\0' || !is_valid_utf8_ssid(ssid, sizeof(parsed[0].ssid) - 1U)) {
+                    set_error(error_out, error_out_size, "invalid_ssid");
+                    return false;
+                }
+                bool dup = false;
+                for (uint8_t k = 0U; k < parsed_count; ++k) {
+                    if (strcmp(parsed[k].ssid, ssid) == 0) {
+                        dup = true;
+                        break;
+                    }
+                }
+                if (dup) continue;
+                bool clear_pass = false;
+                if (net.containsKey("clear_pass") || net.containsKey("wifi_open")) {
+                    const JsonVariantConst cv =
+                        net.containsKey("clear_pass") ? net["clear_pass"] : net["wifi_open"];
+                    if (!cv.is<bool>()) {
+                        set_error(error_out, error_out_size, "invalid_clear_pass");
+                        return false;
+                    }
+                    clear_pass = cv.as<bool>();
+                }
+                const char * pkey = net.containsKey("pass") ? "pass"
+                                  : (net.containsKey("password") ? "password" : nullptr);
+                const char * supplied_pass = "";
+                if (pkey != nullptr) {
+                    if (!net[pkey].is<const char *>()) {
+                        set_error(error_out, error_out_size, "invalid_password");
+                        return false;
+                    }
+                    supplied_pass = net[pkey].as<const char *>();
+                    if (!is_valid_wifi_password(supplied_pass, sizeof(parsed[0].password) - 1U)) {
+                        set_error(error_out, error_out_size, "invalid_password");
+                        return false;
+                    }
+                }
+                snprintf(parsed[parsed_count].ssid, sizeof(parsed[parsed_count].ssid), "%s", ssid);
+                if (clear_pass) {
+                    parsed[parsed_count].password[0] = '\0';
+                } else if (supplied_pass[0] != '\0') {
+                    snprintf(parsed[parsed_count].password,
+                             sizeof(parsed[parsed_count].password), "%s", supplied_pass);
+                } else {
+                    // Retain stored password ONLY for an exact SSID match.
+                    for (uint8_t prev_i = 0U; prev_i < candidate.wifi_network_count; ++prev_i) {
+                        if (strcmp(candidate.wifi_networks[prev_i].ssid, ssid) == 0) {
+                            snprintf(parsed[parsed_count].password,
+                                     sizeof(parsed[parsed_count].password), "%s",
+                                     candidate.wifi_networks[prev_i].password);
+                            break;
+                        }
+                    }
+                }
+                ++parsed_count;
             }
-        }
+            for (size_t i = 0; i < kMaxWifiNetworks; ++i) {
+                if (i < parsed_count) {
+                    candidate.wifi_networks[i] = parsed[i];
+                } else {
+                    memset(&candidate.wifi_networks[i], 0, sizeof(candidate.wifi_networks[i]));
+                }
+            }
+            candidate.wifi_network_count = parsed_count;
+            normalize_wifi_networks(&candidate);
+        } else if (obj.containsKey("ssid") || obj.containsKey("wifi_ssid") ||
+                   obj.containsKey("clear_pass") || obj.containsKey("wifi_open") ||
+                   obj.containsKey("pass") || obj.containsKey("password") ||
+                   obj.containsKey("wifi_password")) {
+            bool ssid_changed = false;
+            if (obj.containsKey("ssid") || obj.containsKey("wifi_ssid")) {
+                const JsonVariantConst v =
+                    obj.containsKey("ssid") ? obj["ssid"] : obj["wifi_ssid"];
+                if (!v.is<const char *>()) {
+                    set_error(error_out, error_out_size, "invalid_ssid");
+                    return false;
+                }
+                const char * ssid = v.as<const char *>();
+                if (!is_valid_utf8_ssid(ssid, sizeof(candidate.wifi_ssid) - 1U)) {
+                    set_error(error_out, error_out_size, "invalid_ssid");
+                    return false;
+                }
+                ssid_changed = (strcmp(candidate.wifi_ssid, ssid) != 0);
+                snprintf(candidate.wifi_ssid, sizeof(candidate.wifi_ssid), "%s", ssid);
+                if (ssid_changed || candidate.wifi_ssid[0] == '\0') {
+                    candidate.wifi_password[0] = '\0';
+                }
+            }
 
-        if (candidate.wifi_ssid[0] == '\0') {
-            candidate.wifi_password[0] = '\0';
+            bool clear_pass = false;
+            if (obj.containsKey("clear_pass") || obj.containsKey("wifi_open")) {
+                const JsonVariantConst v = obj.containsKey("clear_pass")
+                                               ? obj["clear_pass"]
+                                               : obj["wifi_open"];
+                if (!v.is<bool>()) {
+                    set_error(error_out, error_out_size, "invalid_clear_pass");
+                    return false;
+                }
+                clear_pass = v.as<bool>();
+                if (clear_pass) {
+                    candidate.wifi_password[0] = '\0';
+                }
+            }
+
+            const char * pass_key = obj.containsKey("pass") ? "pass"
+                                  : (obj.containsKey("password") ? "password"
+                                  : (obj.containsKey("wifi_password") ? "wifi_password" : nullptr));
+            if (pass_key != nullptr) {
+                const JsonVariantConst v = obj[pass_key];
+                if (!v.is<const char *>()) {
+                    set_error(error_out, error_out_size, "invalid_password");
+                    return false;
+                }
+                const char * pass = v.as<const char *>();
+                if (!is_valid_wifi_password(pass, sizeof(candidate.wifi_password) - 1U)) {
+                    set_error(error_out, error_out_size, "invalid_password");
+                    return false;
+                }
+                if (pass[0] != '\0') {
+                    if (candidate.wifi_ssid[0] == '\0') {
+                        set_error(error_out, error_out_size, "password_without_ssid");
+                        return false;
+                    }
+                    snprintf(candidate.wifi_password, sizeof(candidate.wifi_password),
+                             "%s", pass);
+                }
+            }
+
+            if (candidate.wifi_ssid[0] == '\0') {
+                candidate.wifi_password[0] = '\0';
+                candidate.wifi_network_count = 0U;
+                memset(candidate.wifi_networks, 0, sizeof(candidate.wifi_networks));
+            } else {
+                WifiCredential merged[kMaxWifiNetworks] = {};
+                uint8_t mcount = 0U;
+                snprintf(merged[mcount].ssid, sizeof(merged[0].ssid), "%s", candidate.wifi_ssid);
+                snprintf(merged[mcount].password, sizeof(merged[0].password), "%s", candidate.wifi_password);
+                ++mcount;
+                for (uint8_t i = 0U; i < candidate.wifi_network_count && mcount < kMaxWifiNetworks; ++i) {
+                    if (candidate.wifi_networks[i].ssid[0] == '\0') continue;
+                    if (strcmp(candidate.wifi_networks[i].ssid, candidate.wifi_ssid) == 0) continue;
+                    merged[mcount++] = candidate.wifi_networks[i];
+                }
+                for (size_t i = 0; i < kMaxWifiNetworks; ++i) {
+                    candidate.wifi_networks[i] = (i < mcount) ? merged[i] : WifiCredential{};
+                }
+                candidate.wifi_network_count = mcount;
+            }
+            normalize_wifi_networks(&candidate);
         }
     }
 
@@ -1227,14 +1485,26 @@ bool format_watch_config_json(const WatchConfig & config, bool mask_password,
                               char * out, size_t out_size,
                               bool include_stations) {
     if (out == nullptr || out_size < 64) return false;
+    WifiCredential nets[kMaxWifiNetworks] = {};
+    const uint8_t net_count = extract_normalized_wifi(config, nets);
     JsonDocument doc;
     doc["city"] = config.city;
     doc["tz"] = config.timezone;
-    doc["ssid"] = config.wifi_ssid;
+    doc["ssid"] = net_count > 0U ? nets[0].ssid : "";
     if (mask_password) {
-        doc["wifi_set"] = (config.wifi_password[0] != '\0');
+        doc["wifi_set"] = (net_count > 0U && nets[0].password[0] != '\0');
     } else {
-        doc["pass"] = config.wifi_password;
+        doc["pass"] = net_count > 0U ? nets[0].password : "";
+    }
+    JsonArray wifi_arr = doc["wifi_networks"].to<JsonArray>();
+    for (uint8_t i = 0U; i < net_count; ++i) {
+        JsonObject w = wifi_arr.add<JsonObject>();
+        w["ssid"] = nets[i].ssid;
+        if (mask_password) {
+            w["has_pass"] = (nets[i].password[0] != '\0');
+        } else {
+            w["pass"] = nets[i].password;
+        }
     }
     doc["haptic"] = config.haptic_enabled;
     doc["speaker"] = config.speaker_enabled;
