@@ -106,28 +106,47 @@ def _parse_firmware_entry(bin_path: Path, default_version: str) -> dict[str, str
 
 
 def _describe_profile(profile: str, *, checksum: str, license_name: str) -> dict[str, str]:
-    lower = profile.lower()
-    if lower.endswith("-setup-ap"):
-        key = "setup-ap"
-    elif lower.endswith("-setup"):
-        key = "setup"
-    elif lower.endswith("-power"):
-        key = "power"
-    elif lower.endswith("-lvgl"):
-        key = "lvgl"
-    else:
-        key = "default"
-    spec = PROFILE_CATALOG[key]
+    spec = None
+    if profile == "m5stack-stopwatch":
+        spec = PROFILE_CATALOG["default"]
+    elif profile.startswith("m5stack-stopwatch-"):
+        key = profile.removeprefix("m5stack-stopwatch-")
+        if key != "default":
+            spec = PROFILE_CATALOG.get(key)
+    if not spec:
+        spec = {
+            "controls": "See the project manual.",
+            "capabilities": "Custom firmware. Check the release notes before installation.",
+            "transport": "Setup support is unconfirmed.",
+        }
     return {
         "profile": profile,
         "controls": spec["controls"],
         "capabilities": spec["capabilities"],
         "transport": spec["transport"],
-        "data_impact": "Fresh Install (0x0000 merged .bin): overwrites NVS (0x9000–0xDFFF). Use tools/flash_update.py to keep settings.",
+        "data_impact": "Fresh Install overwrites saved settings. Stop if you need them. Check update compatibility first.",
         "recovery": "Hold Power ~2 s until green LED lights to enter ESP32-S3 download mode.",
         "checksum": checksum,
         "license": license_name,
     }
+
+
+def _stage_selector(source: Path, stage: Path, quick: str | None, companion: str | None) -> bool:
+    """Support both the Owner Hub URL and the offline card's original relative URL."""
+    if not source.is_file():
+        return False
+    original = source.read_text(encoding="utf-8")
+    targets = {"../quick-reference.html": quick, "../companion/index.html": companion}
+    for directory, prefix in ((stage, ""), (stage / source.parent.name, "../")):
+        page = original
+        for href, target in targets.items():
+            # Only change the two starter navigation links. Custom links remain project-owned.
+            pattern = rf'<a\b[^>]*\bhref="{re.escape(href)}"[^>]*>.*?</a>'
+            replacement = prefix + _url_quote_path(target) if target else ""
+            page = re.sub(pattern, lambda m: m[0].replace(href, replacement) if target else "", page, flags=re.S)
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / source.name).write_text(page, encoding="utf-8")
+    return True
 
 
 def _copy_if_present(src: Path, dst: Path) -> bool:
@@ -214,6 +233,7 @@ def build_pages_hub(
     *,
     firmware_dir: Path | None = None,
     require_checksums: bool = False,
+    simulator_file: Path | None = None,
 ) -> dict[str, Any]:
     """Stage the static GitHub Pages bundle and optional ESP Web Tools manifests."""
     root = Path(root).resolve()
@@ -245,7 +265,14 @@ def build_pages_hub(
         has_quick = _copy_if_present(root / quick_rel, stage_dir / quick_rel)
         has_companion = bool(companion_rel) and _copy_if_present(root / companion_rel, stage_dir / companion_rel)
         has_banner = _copy_if_present(root / banner_rel, stage_dir / banner_rel)
-        has_selector = _copy_if_present(root / selector_rel, stage_dir / "firmware-selector.html")
+        has_selector = _stage_selector(
+            root / selector_rel, stage_dir, quick_rel if has_quick else None,
+            companion_rel if has_companion else None,
+        )
+        has_simulator = (
+            simulator_file is not None
+            and _copy_if_present(Path(simulator_file).resolve(), stage_dir / "simulator.html")
+        )
         _copy_if_present(root / "04. Documentation" / "DEVELOPMENT.md", stage_dir / "04. Documentation" / "DEVELOPMENT.md")
 
         manifests: list[dict[str, str]] = []
@@ -339,6 +366,11 @@ def build_pages_hub(
             action_links.append(
                 '<a class="btn secondary" href="firmware-selector.html">'
                 "Choose Firmware Profile (Read-Only)</a>"
+            )
+        if has_simulator:
+            action_links.append(
+                '<a class="btn secondary" href="simulator.html">'
+                "C++ LVGL Simulator (Offline-Capable)</a>"
             )
 
         releases_url = _repo_releases_url(branding)
@@ -610,6 +642,7 @@ def build_pages_hub(
         "has_companion": has_companion,
         "has_banner": has_banner,
         "has_firmware_selector": has_selector,
+        "has_simulator": has_simulator,
         "manifests": [m["manifest"] for m in manifests],
         "has_web_flasher": bool(manifests),
     }
@@ -630,12 +663,19 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Fail when firmware binaries exist without a valid SHA256SUMS.txt.",
     )
+    parser.add_argument(
+        "--simulator",
+        type=Path,
+        default=None,
+        help="Optional single-file offline WASM simulator HTML to publish as simulator.html.",
+    )
     args = parser.parse_args(argv)
     summary = build_pages_hub(
         args.root.resolve(),
         args.out,
         firmware_dir=args.firmware_dir,
         require_checksums=args.require_checksums,
+        simulator_file=args.simulator,
     )
     print(json.dumps(summary, indent=2))
     return 0

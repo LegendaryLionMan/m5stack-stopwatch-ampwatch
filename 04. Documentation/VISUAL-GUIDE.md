@@ -21,6 +21,7 @@ Choose the simplest visual format that removes ambiguity without adding maintena
 2. **Explicit branch outcomes.** Label every decision edge (`Yes` / `No`, `Pass` / `Fail`) and end every failure path with a concrete recovery step or **Stop** state.
 3. **Zero external dependencies for offline HTML.** `quick-reference.html`, `companion/index.html`, and `04. Documentation/firmware-selector.html` must load with **0 external HTTP(S) asset requests**.
 4. **Never combine selection with flashing.** The offline firmware selector informs the owner only; it must never open Web Serial or initiate flash writes.
+   - Verify both published selector paths, including an installation without a companion. Test all feature combinations and the static comparison with scripts disabled.
 5. **Cross-device & accessibility gates.** Verify `360`, `390`, `768`, `1024`, and `1440 px` viewports for:
    - `0 px` horizontal overflow;
    - `>= 44×44 px` interactive tap targets;

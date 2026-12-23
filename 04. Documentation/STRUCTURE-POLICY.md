@@ -65,6 +65,7 @@ This policy keeps **M5Stack StopWatch** repositories organized when multiple hum
 7. **Clear Instructions, Accessible Visuals & Offline Selector (`TPL-012–014`)**:
    - Keep instructions concise, condition-first, and safety-labeled per [WRITING-GUIDE.md](WRITING-GUIDE.md), [VISUAL-GUIDE.md](VISUAL-GUIDE.md), and [GLOSSARY.md](GLOSSARY.md) (project-specific terms belong in optional `project_owned` `04. Documentation/GLOSSARY-LOCAL.md`).
    - Place the offline firmware chooser at `04. Documentation/firmware-selector.html` (`merge` tier in `tools/boilerplate-manifest.json`), keep all interactive HTML free of external CDNs, and run `python tools/check_documentation.py` (blocking) + `--advisory` (non-blocking).
+   - Publish the selector at the Owner Hub root and its documentation path from one source. Keep configured navigation relative to each copy.
 
 ---
 

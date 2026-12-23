@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from pathlib import Path
 import sys
 import tempfile
@@ -13,6 +14,39 @@ import build_pages_hub as hub  # noqa: E402
 
 
 class PagesHubTests(unittest.TestCase):
+    def test_selector_routes_stay_inside_project_pages(self):
+        """TPL-013: follow both Owner Hub and owner-card URLs under a project prefix."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "app"
+            docs = root / "04. Documentation"
+            docs.mkdir(parents=True)
+            selector = docs / "firmware-selector.html"
+            selector.write_text(
+                '<a class="btn" href="../quick-reference.html">Card</a>'
+                '<a class="btn" href="../companion/index.html">Setup</a>',
+                encoding="utf-8",
+            )
+            out = Path(tmp) / "site"
+            (root / "quick-reference.html").write_text("Card")
+            (root / "companion").mkdir()
+            (root / "companion/index.html").write_text("Setup")
+            hub.build_pages_hub(root, out)
+            for prefix, relative in (("", ""), ("04. Documentation/", "../")):
+                page = (out / prefix / selector.name).read_text(encoding="utf-8")
+                self.assertIn(f'href="{relative}quick-reference.html"', page)
+                self.assertIn(f'href="{relative}companion/index.html"', page)
+
+            (root / "custom card.html").write_text("Custom")
+            (root / "project-status.json").write_text(json.dumps({
+                "quick_reference": "custom card.html", "companion_index": None,
+            }))
+            hub.build_pages_hub(root, out)
+            for prefix, relative in (("", ""), ("04. Documentation/", "../")):
+                page = (out / prefix / selector.name).read_text(encoding="utf-8")
+                self.assertIn(f'href="{relative}custom%20card.html"', page)
+                self.assertNotIn("companion/index.html", page)
+            self.assertIn("../companion/index.html", selector.read_text(encoding="utf-8"))
+
     def test_rejects_unsafe_output_paths_and_preserves_prior_output_on_error(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
@@ -142,3 +176,27 @@ class PagesHubTests(unittest.TestCase):
             html_c = (out_c / "index.html").read_text(encoding="utf-8")
             self.assertEqual(res_c["manifests"], ["manifest-casio-f91w-custom.json"])
             self.assertIn("casio-f91w-custom", html_c)
+            self.assertIn("Setup support is unconfirmed.", html_c)
+            self.assertNotIn("Portable GNU++17 timer", html_c.split('<article class="fw-card"', 1)[1].split("</article>", 1)[0])
+            for name in ("solar-setup-ap", "m5stack-stopwatch-default"):
+                spec = hub._describe_profile(name, checksum="", license_name="")
+                self.assertEqual(spec["transport"], "Setup support is unconfirmed.")
+
+    def test_optional_simulator_file_staged_and_linked(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            out_no_sim = tmp_path / "site_no_sim"
+            res_no_sim = hub.build_pages_hub(ROOT, out_no_sim)
+            self.assertFalse(res_no_sim["has_simulator"])
+            self.assertFalse((out_no_sim / "simulator.html").exists())
+            self.assertNotIn("simulator.html", (out_no_sim / "index.html").read_text(encoding="utf-8"))
+
+            sim_src = tmp_path / "sim.html"
+            sim_src.write_text("<!doctype html><html><body>WASM Sim</body></html>", encoding="utf-8")
+            out_with_sim = tmp_path / "site_with_sim"
+            res_with_sim = hub.build_pages_hub(ROOT, out_with_sim, simulator_file=sim_src)
+            self.assertTrue(res_with_sim["has_simulator"])
+            self.assertTrue((out_with_sim / "simulator.html").is_file())
+            index_html = (out_with_sim / "index.html").read_text(encoding="utf-8")
+            self.assertIn('href="simulator.html"', index_html)
+            self.assertIn("C++ LVGL Simulator (Offline-Capable)", index_html)

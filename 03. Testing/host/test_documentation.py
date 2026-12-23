@@ -16,6 +16,22 @@ class DocumentationCheckTests(unittest.TestCase):
     def test_repo_passes_deterministic_documentation_checks(self):
         self.assertEqual(doc_check.check_repo(ROOT), [])
 
+    def test_skip_directories_apply_only_inside_the_checked_project(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / ".tmp" / "generated"
+            scratch = root / ".tmp"
+            scratch.mkdir(parents=True)
+            (scratch / "scratch.md").write_text("[ignored](ignored.txt)")
+            (root / "README.md").write_text(
+                "[missing](missing.txt)\n\n1. " + "word " * 23 + "end.\n\n"
+                "## Diagram\n\n```mermaid\nflowchart LR\n A --> B\n```\n"
+            )
+            links = doc_check.check_markdown_links(root)
+            self.assertEqual(len(links), 1, links)
+            self.assertIn("missing.txt", links[0])
+            self.assertEqual(len(doc_check.check_mermaid_equivalents(root)), 1)
+            self.assertTrue(doc_check.advisory_suggestions(root))
+
     def test_missing_asset_anchor_alt_svg_and_mermaid_equiv_fail_blocking(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -69,12 +85,26 @@ class DocumentationCheckTests(unittest.TestCase):
                     {"key": "setup-ap", "env": "m5stack-stopwatch-setup-ap", "required_flags": ["STOPWATCH_MODULE_POWER", "STOPWATCH_MODULE_SETUP", "STOPWATCH_MODULE_SETUP_AP"]},
                 ]
             }
-            (root / "04. Documentation" / "firmware-selector.html").write_text(
+            for entry in selector_payload["profiles"]:
+                entry.update(touch=entry["key"] == "lvgl",
+                             power=entry["key"] in {"power", "setup", "setup-ap"},
+                             usb_setup=entry["key"] in {"setup", "setup-ap"},
+                             hotspot=entry["key"] == "setup-ap")
+            selector = root / "04. Documentation" / "firmware-selector.html"
+            selector.write_text(
                 f'<!doctype html><html><body><script id="profile-catalog-data" type="application/json">{json.dumps(selector_payload)}</script></body></html>\n',
                 encoding="utf-8",
             )
             errors = doc_check.check_profile_consistency(root)
             self.assertTrue(any("setup-ap" in e for e in errors), errors)
+            ini = root / "platformio.ini"
+            before, _, after = ini.read_text().rpartition("STOPWATCH_MODULE_LVGL")
+            ini.write_text(before + "STOPWATCH_MODULE_SETUP_AP" + after)
+            self.assertEqual(doc_check.check_profile_consistency(root), [])
+            selector.write_text(selector.read_text().replace('"hotspot": false', '"hotspot": true', 1))
+            errors = doc_check.check_profile_consistency(root)
+            self.assertEqual(len(errors), 1, errors)
+            self.assertIn("hotspot", errors[0])
 
             # Single-profile derived checkout (with standard m5stack-stopwatch or custom env) skips cleanly
             (root / "platformio.ini").write_text(
