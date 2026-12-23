@@ -240,6 +240,22 @@ bool check(const char * name, bool condition, unsigned * passed,
 bool run_tests() {
     unsigned passed = 0;
     unsigned failed = 0;
+    constexpr char setup_req[] = "{\"cmd\":\"ping\",\"id\":7}\t\r\n";
+    JsonDocument setup_doc;
+    const bool setup_ok = watch::deserialize_json_object_exact(
+        setup_req, sizeof(setup_req) - 1, &setup_doc);
+    const JsonString setup_cmd = setup_doc["cmd"].as<JsonString>();
+    JsonDocument arr_doc;
+    const bool rejects_arr = !watch::deserialize_json_object_exact("[]", 2, &arr_doc);
+    constexpr char trailing_req[] = "{\"cmd\":\"ping\"}extra";
+    JsonDocument trail_doc;
+    const bool rejects_trail = !watch::deserialize_json_object_exact(
+        trailing_req, sizeof(trailing_req) - 1, &trail_doc);
+    check("setup JSON enforces single object, JsonString match, and rejects trailing garbage",
+          setup_ok && setup_cmd == "ping" && setup_doc["id"].as<int>() == 7 &&
+              rejects_arr && rejects_trail,
+          &passed, &failed);
+
     watch::State state;
     state.time_valid = true;
     state.hour = 0;

@@ -1,0 +1,10 @@
+{
+  "name": "amp-watch-companion-tests",
+  "private": true,
+  "scripts": {
+    "test": "node --test hotspot.test.cjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.58.2"
+  }
+}

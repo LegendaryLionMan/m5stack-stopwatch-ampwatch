@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AMP Watch — Offline LVGL 9.6 WebAssembly Simulator</title>
+  <style>
+    :root {
+      color-scheme: dark light;
+      --bg: #070a0d;
+      --surface: #121821;
+      --ink: #e8f5e9;
+      --muted: #9eb0c8;
+      --border: #2a3a4a;
+      --green: #00e600;
+      --blue: #226be0;
+      font: 14.5px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+    @media (prefers-color-scheme: light) {
+      :root { --bg: #f3f6fa; --surface: #fff; --ink: #111822; --muted: #4b5a6d; --border: #c9d5e6; --green: #166534; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 20px; background: var(--bg); color: var(--ink); }
+    main { max-width: 960px; margin: 0 auto; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
+    h1 { margin: 0; font-size: 1.35rem; }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #0d2b16; color: #7dff7d; border: 1px solid #1e6b34; }
+    .layout { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px; align-items: start; }
+    canvas { width: min(420px, 100%); height: auto; aspect-ratio: 1 / 1; border-radius: 50%; background: #000; border: 3px solid #2b7a38; cursor: pointer; display: block; margin: 0 auto; touch-action: none; }
+    .controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    button, a.btn {
+      cursor: pointer; border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px;
+      min-height: 44px; min-width: 44px; font: 700 13.5px/1.2 inherit;
+      background: var(--surface); color: var(--ink); text-decoration: none;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    button.primary { background: #14532d; border-color: #22c55e; color: #eaffea; }
+    button.accent { background: var(--blue); border-color: var(--blue); color: #fff; }
+    button:focus-visible, a.btn:focus-visible { outline: 3px solid #38bdf8; outline-offset: 2px; }
+    .note { color: var(--muted); font-size: 13px; margin-top: 12px; }
+    @media (max-width: 780px) { .layout { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>AMP Watch · Pixel-Identical LVGL 9.6 WASM Simulator</h1>
+        <div id="status" style="color:var(--muted);font-size:13px">Loading embedded WebAssembly binary...</div>
+      </div>
+      <span class="badge">100% Offline Ready</span>
+    </header>
+    <section class="card">
+      <div class="layout">
+        <canvas id="watch" width="468" height="468" role="img" aria-label="AMP Watch WebAssembly display"></canvas>
+        <div>
+          <div class="controls">
+            <button class="primary" id="btn-a">Left: Mode (A)</button>
+            <button class="primary" id="btn-b">Right: Next (B)</button>
+            <button id="btn-h">Hold Right (H)</button>
+            <button class="accent" id="btn-play">Play / Stop (P)</button>
+            <button id="btn-prev">Prev Station (R)</button>
+            <button id="btn-eq">Cycle EQ (E)</button>
+            <button id="btn-vdown">Vol -5% (-)</button>
+            <button id="btn-vup">Vol +5% (+)</button>
+            <button id="btn-aod">AOD Dim (O)</button>
+            <a class="btn" href="quick-reference.html">Back to QRC</a>
+          </div>
+          <p class="note">
+            This page embeds the compiled <strong>C++ LVGL 9.6</strong> Winamp <code>base-2.91</code> firmware UI with zero network requests. Use <strong>Save Page As</strong> to run it 100% offline from disk.<br>
+            Keyboard: <code>A</code> Mode · <code>B</code> Right tap · <code>H</code> Hold Right · <code>P</code> Play/Stop · <code>R</code> Prev · <code>E</code> EQ · <code>+</code>/<code>-</code> Volume · <code>O</code> AOD.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script>/*__WASM_SIM_JS__*/</script>
+  <script>
+    (async function () {
+      const status = document.getElementById('status');
+      const canvas = document.getElementById('watch');
+      const ctx = canvas.getContext('2d');
+      if (typeof AmpWatchWasmSim !== 'function') {
+        status.textContent = 'WASM bundle missing — build with python tools/build_wasm_sim.py.';
+        return;
+      }
+      const mod = await AmpWatchWasmSim();
+      const ok = mod._sim_init();
+      if (!ok) {
+        status.textContent = 'Failed to initialize LVGL display.';
+        return;
+      }
+      const size = mod._sim_fb_size();
+      const ptr = mod._sim_fb_ptr();
+      const img = ctx.createImageData(size, size);
+      function blit() {
+        const src = mod.HEAPU8.subarray(ptr, ptr + size * size * 4);
+        img.data.set(src);
+        ctx.putImageData(img, 0, 0);
+      }
+      let last = performance.now();
+      function frame(ts) {
+        const dt = Math.min(100, Math.max(1, Math.round(ts - last)));
+        last = ts;
+        mod._sim_tick(dt);
+        blit();
+        requestAnimationFrame(frame);
+      }
+      status.textContent = 'Running compiled C++ LVGL 9.6 AMP Watch UI in WebAssembly.';
+      requestAnimationFrame(frame);
+
+      function toPanel(ev) {
+        const r = canvas.getBoundingClientRect();
+        return [
+          Math.round((ev.clientX - r.left) * (size / r.width)),
+          Math.round((ev.clientY - r.top) * (size / r.height))
+        ];
+      }
+      let pointerDown = false;
+      canvas.addEventListener('pointerdown', ev => {
+        pointerDown = true;
+        canvas.setPointerCapture(ev.pointerId);
+        const [x, y] = toPanel(ev);
+        mod._sim_pointer(x, y, 1);
+      });
+      canvas.addEventListener('pointermove', ev => {
+        if (!pointerDown) return;
+        const [x, y] = toPanel(ev);
+        mod._sim_pointer(x, y, 1);
+      });
+      const release = ev => {
+        if (!pointerDown) return;
+        pointerDown = false;
+        const [x, y] = toPanel(ev);
+        mod._sim_pointer(x, y, 0);
+      };
+      canvas.addEventListener('pointerup', release);
+      canvas.addEventListener('pointercancel', release);
+
+      document.getElementById('btn-a').onclick = () => mod._sim_btn_a();
+      document.getElementById('btn-b').onclick = () => mod._sim_btn_b_short();
+      document.getElementById('btn-h').onclick = () => mod._sim_btn_b_hold();
+      document.getElementById('btn-play').onclick = () => mod._sim_toggle_play();
+      document.getElementById('btn-prev').onclick = () => mod._sim_prev_station();
+      document.getElementById('btn-eq').onclick = () => mod._sim_cycle_eq();
+      document.getElementById('btn-vdown').onclick = () => mod._sim_vol_step(-5);
+      document.getElementById('btn-vup').onclick = () => mod._sim_vol_step(5);
+      document.getElementById('btn-aod').onclick = () => mod._sim_toggle_aod();
+      document.addEventListener('keydown', ev => {
+        const k = ev.key.toLowerCase();
+        if (k === 'a') mod._sim_btn_a();
+        else if (k === 'b') mod._sim_btn_b_short();
+        else if (k === 'h') mod._sim_btn_b_hold();
+        else if (k === 'p') mod._sim_toggle_play();
+        else if (k === 'r') mod._sim_prev_station();
+        else if (k === 'e') mod._sim_cycle_eq();
+        else if (k === '-' || k === '_') mod._sim_vol_step(-5);
+        else if (k === '+' || k === '=') mod._sim_vol_step(5);
+        else if (k === 'o') mod._sim_toggle_aod();
+      });
+    })();
+  </script>
+</body>
+</html>
