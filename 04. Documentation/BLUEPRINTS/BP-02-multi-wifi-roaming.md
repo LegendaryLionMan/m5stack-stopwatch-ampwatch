@@ -1,7 +1,7 @@
 # BP-02: Multi-Wi-Fi Storage (up to 5 SSIDs) & Strongest-RSSI Roaming
 
 - **Blueprint-ID:** `BP-02`
-- **Blueprint-Version:** `1.0`
+- **Blueprint-Version:** `1.1`
 - **Applies-To:** Wi-Fi-enabled M5Stack StopWatch C152 firmware
 
 This blueprint lets owners store up to **5 Wi-Fi networks** (e.g., home, office, phone hotspot) with automatic legacy single-SSID migration, rename-safe password isolation, non-blocking strongest-RSSI scanning, and failover roaming.
@@ -95,3 +95,46 @@ Implement four pure-C++ helpers (testable in native unit tests):
 - [ ] `pio run` builds cleanly with zero stack warnings.
 - [ ] Physical C152 check: `get_config` returns masked `wifi_networks[]` (`has_pass` only, no plaintext password), `get_status` returns `wifi_count` / `wifi_ssid`, and Core-1 loop `hwm` stays healthy (`>= 1500` words).
 - [ ] Record adoption: `python tools/project.py blueprints --mark BP-02`.
+
+---
+
+## 7. Machine-Verifiable Requirements
+
+```json bp-verify
+{
+  "checks": [
+    {
+      "label": "watch_state.h defines multi-Wi-Fi credential storage",
+      "paths": [
+        "src/watch/watch_state.h",
+        "02. Implementation/firmware/src/watch/watch_state.h"
+      ],
+      "patterns": ["kMaxWifiNetworks", "WifiCredential"]
+    },
+    {
+      "label": "watch_state.cpp implements masked multi-Wi-Fi JSON and RSSI ranking",
+      "paths": [
+        "src/watch/watch_state.cpp",
+        "02. Implementation/firmware/src/watch/watch_state.cpp"
+      ],
+      "patterns": ["wifi_networks", "has_pass", "rank_matching_wifi_networks"]
+    },
+    {
+      "label": "main_esp32.cpp uses async scan and scanDelete cleanup",
+      "paths": [
+        "src/main_esp32.cpp",
+        "02. Implementation/firmware/src/main_esp32.cpp"
+      ],
+      "patterns": ["WiFi\\.scanNetworks\\(\\s*(?:/\\*[^*]*\\*/\\s*)?true", "WiFi\\.scanDelete"]
+    },
+    {
+      "label": "watch_config.h.example documents optional secondary Wi-Fi macros",
+      "paths": [
+        "include/watch_config.h.example",
+        "02. Implementation/firmware/include/watch_config.h.example"
+      ],
+      "patterns": ["WATCH_WIFI_SSID_2"]
+    }
+  ]
+}
+```

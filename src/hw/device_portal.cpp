@@ -29,6 +29,10 @@ namespace {
 
 constexpr uint16_t kDnsPort = 53;
 constexpr uint16_t kHttpPort = 80;
+#ifndef WATCH_FW_VERSION
+#define WATCH_FW_VERSION "dev"
+#endif
+
 constexpr size_t kSerialLineCap = 5120;
 constexpr size_t kCfgJsonBufCap = 5120;
 constexpr size_t kMaxScannedAps = 8;
@@ -645,6 +649,7 @@ void build_status_json(const PortalRuntimeContext& ctx, JsonDocument* doc) {
   (*doc)["ap"] = s_ap_running;
   (*doc)["ap_ssid"] = s_ap_ssid;
   (*doc)["portal"] = s_http_running;
+  (*doc)["fw_version"] = WATCH_FW_VERSION;
   (*doc)["imu"] = st.imu_available;
   (*doc)["steps"] = st.step_count;
   (*doc)["aod"] = st.aod_active;
@@ -692,7 +697,7 @@ void build_logs_json(JsonDocument* doc) {
   }
 }
 
-bool execute_and_queue_action(const char* name, JsonVariantConst req_obj,
+bool execute_and_queue_action(JsonString name, JsonVariantConst req_obj,
                               const PortalRuntimeContext& ctx, PortalEvents* ev,
                               const char** err_out, int* http_status_out) {
   auto fail = [&](int status, const char* err) {
@@ -700,7 +705,9 @@ bool execute_and_queue_action(const char* name, JsonVariantConst req_obj,
     if (err_out != nullptr) *err_out = err;
     return false;
   };
-  if (name == nullptr || ev == nullptr) return fail(400, "invalid_action");
+  if (name.isNull() || name.size() == 0 || ev == nullptr) {
+    return fail(400, "invalid_action");
+  }
 
   struct SimpleMap {
     const char* name;
@@ -729,13 +736,13 @@ bool execute_and_queue_action(const char* name, JsonVariantConst req_obj,
 #endif
   };
   for (const auto& m : kSimpleActions) {
-    if (strcmp(name, m.name) == 0) {
+    if (name == m.name) {
       if (!ev->enqueue_action(m.action)) return fail(503, "queue_full");
       return true;
     }
   }
 
-  if (strcmp(name, "radio_tune") == 0) {
+  if (name == "radio_tune") {
     if (ctx.config == nullptr) return fail(503, "unavailable");
     if (!req_obj["station"].is<long>()) return fail(400, "invalid_station");
     const long idx = req_obj["station"].as<long>();
@@ -754,7 +761,7 @@ bool execute_and_queue_action(const char* name, JsonVariantConst req_obj,
     return true;
   }
 
-  if (strcmp(name, "reset_config") == 0) {
+  if (name == "reset_config") {
     if (ctx.config == nullptr) return fail(503, "unavailable");
     std::unique_ptr<WatchConfig> next(new (std::nothrow) WatchConfig(*ctx.config));
     if (!next) return fail(500, "no_mem");
@@ -768,7 +775,7 @@ bool execute_and_queue_action(const char* name, JsonVariantConst req_obj,
     return true;
   }
 
-  if (strcmp(name, "erase_coredump") == 0) {
+  if (name == "erase_coredump") {
     if (!erase_coredump()) {
       return fail(500, "storage_failed");
     }
@@ -778,19 +785,19 @@ bool execute_and_queue_action(const char* name, JsonVariantConst req_obj,
     return true;
   }
 
-  if (strcmp(name, "alarm_toggle") == 0 || strcmp(name, "alarm_hour") == 0 ||
-      strcmp(name, "alarm_min") == 0 || strcmp(name, "alarm_radio_toggle") == 0) {
+  if (name == "alarm_toggle" || name == "alarm_hour" ||
+      name == "alarm_min" || name == "alarm_radio_toggle") {
     if (ctx.config == nullptr) return fail(503, "unavailable");
     std::unique_ptr<WatchConfig> next(new (std::nothrow) WatchConfig(*ctx.config));
     if (!next) return fail(500, "no_mem");
     PortalAction act = PortalAction::AlarmToggle;
-    if (strcmp(name, "alarm_toggle") == 0) {
+    if (name == "alarm_toggle") {
       next->alarm_enabled = !next->alarm_enabled;
       act = PortalAction::AlarmToggle;
-    } else if (strcmp(name, "alarm_hour") == 0) {
+    } else if (name == "alarm_hour") {
       alarm_cycle_hour(next.get());
       act = PortalAction::AlarmHour;
-    } else if (strcmp(name, "alarm_min") == 0) {
+    } else if (name == "alarm_min") {
       alarm_cycle_minute_step(next.get(), 5);
       act = PortalAction::AlarmMin;
     } else {
@@ -1023,14 +1030,19 @@ void handle_http_routes() {
       return;
     }
     if (!deserialize_json_object_exact(body.c_str(), body.length(), &doc) ||
-        !doc["name"].is<const char*>()) {
+        !doc["name"].is<JsonString>()) {
+      s_server.send(400, "application/json", "{\"ok\":false,\"error\":\"invalid_action\"}");
+      return;
+    }
+    const JsonString action_name = doc["name"].as<JsonString>();
+    if (action_name.isNull() || action_name.size() == 0) {
       s_server.send(400, "application/json", "{\"ok\":false,\"error\":\"invalid_action\"}");
       return;
     }
     const char* err_msg = "invalid_action";
     int status = 400;
     const bool ok = execute_and_queue_action(
-        doc["name"].as<const char*>(), doc.as<JsonVariantConst>(),
+        action_name, doc.as<JsonVariantConst>(),
         *s_active_ctx, s_active_events, &err_msg, &status);
     if (ok) {
       s_server.send(200, "application/json", "{\"ok\":true}");
@@ -1083,8 +1095,8 @@ void process_serial_line(const char* line, size_t len,
     }
   };
 
-  const char* cmd = doc["cmd"] | "";
-  if (strcmp(cmd, "ping") == 0) {
+  const JsonString cmd = doc["cmd"].as<JsonString>();
+  if (cmd == "ping") {
     JsonDocument resp;
     attach_id(resp);
     resp["ok"] = true;
@@ -1095,7 +1107,7 @@ void process_serial_line(const char* line, size_t len,
     return;
   }
 #if STOPWATCH_BENCH
-  if (strcmp(cmd, "get_perf") == 0) {
+  if (cmd == "get_perf") {
     const auto pf = watch::bench::snapshot();
     JsonDocument resp;
     attach_id(resp);
@@ -1151,7 +1163,7 @@ void process_serial_line(const char* line, size_t len,
     return;
   }
 #endif
-  if (strcmp(cmd, "get_status") == 0 && ctx.state != nullptr) {
+  if (cmd == "get_status" && ctx.state != nullptr) {
     JsonDocument resp;
     attach_id(resp);
     resp["cmd"] = "get_status";
@@ -1164,7 +1176,7 @@ void process_serial_line(const char* line, size_t len,
     send_serial_json(resp);
     return;
   }
-  if (strcmp(cmd, "get_config") == 0 && ctx.config != nullptr) {
+  if (cmd == "get_config" && ctx.config != nullptr) {
     JsonDocument resp;
     attach_id(resp);
     resp["cmd"] = "get_config";
@@ -1179,7 +1191,7 @@ void process_serial_line(const char* line, size_t len,
     send_serial_json(resp);
     return;
   }
-  if (strcmp(cmd, "set_config") == 0 && ctx.config != nullptr) {
+  if (cmd == "set_config" && ctx.config != nullptr) {
     String cfg_json;
     bool wrapper_valid = true;
     if (doc.containsKey("config")) {
@@ -1205,7 +1217,7 @@ void process_serial_line(const char* line, size_t len,
     send_serial_json(resp);
     return;
   }
-  if (strcmp(cmd, "get_logs") == 0) {
+  if (cmd == "get_logs") {
     JsonDocument resp;
     attach_id(resp);
     resp["cmd"] = "get_logs";
@@ -1213,8 +1225,9 @@ void process_serial_line(const char* line, size_t len,
     send_serial_json(resp);
     return;
   }
-  if (strcmp(cmd, "action") == 0) {
-    if (!doc["name"].is<const char*>()) {
+  if (cmd == "action") {
+    const JsonString action_name = doc["name"].as<JsonString>();
+    if (!doc["name"].is<JsonString>() || action_name.isNull() || action_name.size() == 0) {
       JsonDocument resp;
       attach_id(resp);
       resp["ok"] = false;
@@ -1223,15 +1236,14 @@ void process_serial_line(const char* line, size_t len,
       send_serial_json(resp);
       return;
     }
-    const char* name = doc["name"].as<const char*>();
     const char* err_msg = "invalid_action";
     const bool ok = execute_and_queue_action(
-        name, doc.as<JsonVariantConst>(), ctx, ev, &err_msg, nullptr);
+        action_name, doc.as<JsonVariantConst>(), ctx, ev, &err_msg, nullptr);
     JsonDocument resp;
     attach_id(resp);
     resp["ok"] = ok;
     resp["cmd"] = "action";
-    resp["name"] = name;
+    resp["name"] = action_name;
     if (!ok) resp["error"] = err_msg;
     send_serial_json(resp);
     return;
@@ -1240,7 +1252,7 @@ void process_serial_line(const char* line, size_t len,
   attach_id(resp);
   resp["ok"] = false;
   resp["error"] = "unknown_cmd";
-  resp["cmd"] = cmd;
+  resp["cmd"] = cmd.isNull() ? JsonString("") : cmd;
   send_serial_json(resp);
 }
 
@@ -1359,8 +1371,10 @@ PortalEvents poll_portal_and_serial(const PortalRuntimeContext& ctx) {
   while (Serial.available() > 0) {
     const int ch = Serial.read();
     if (ch < 0) break;
-    if (ch == '\r') continue;
     if (ch == '\n') {
+      if (s_serial_len > 0 && s_serial_buf[s_serial_len - 1] == '\r') {
+        --s_serial_len;
+      }
       if (s_serial_overflow) {
         if (s_serial_overflow_is_json) {
           Serial.println("@JSON:{\"ok\":false,\"error\":\"frame_too_large\"}");

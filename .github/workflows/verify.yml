@@ -50,6 +50,8 @@ jobs:
           python tools/check_documentation.py --advisory >> "$GITHUB_STEP_SUMMARY"
       - name: Run native SDL2 tests & pixel-exact QA
         run: pwsh -NoProfile -File tools/qa_native.ps1
+      - name: Verify C++ LVGL 9.6 WASM simulator host-check
+        run: python tools/build_wasm_sim.py --host-check
       - name: Build ESP32-S3 production & bench firmware
         run: |
           cp include/watch_config.h.example include/watch_config.h

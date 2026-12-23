@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **Setup Hardening & Firmware Version Telemetry (`BP-04` `v1.0`)**: Enabled managed `tools/fw_version_flags.py` (`WATCH_FW_VERSION` injected into `/api/status` and USB `get_status`, displayed in Tab 3 `#t-fw`), switched `cmd`/`action` comparisons in `src/hw/device_portal.cpp` to `JsonString` with single-trailing-`\r` serial framing, added strict single-object + `JsonString` unit test in `src/main_native.cpp`, added epoch-guarded SoftAP `401`/`403` recovery (`httpEpoch`, `clearHotspotSession`, `403 ap_only` Setup Key preservation) in `quick-reference.html`, and added Playwright `03. Testing/companion/hotspot.test.cjs` coverage.
+- **QRC Keyboard Shortcuts (`BP-01` `v1.2`)**: Added `switchToTab()` and `keydown` shortcuts (`Ctrl/Cmd+S` save on Setup, `Alt+1..4` tab switching, `Esc` cancel Wi-Fi row edit, and Tab 4 simulator keys).
+- **C++ LVGL 9.6 WASM Simulator & Tab 4 Interactive Preview (`BP-03` `v1.1`)**: Added `src/main_wasm.cpp` (LVGL pointer `lv_indev_t` wired to `watch::ui::set_touch_cb`), `tools/build_wasm_sim.py` (`--host-check` and Emscripten `-sSINGLE_FILE=1` builder), 100%-offline `tools/wasm_simulator_template.html`, `#ifndef LV_USE_SDL` guard in `include/native/lv_conf.h`, `-<main_wasm.cpp>` filter in `platformio.ini`, CI `--host-check` step in `.github/workflows/verify.yml`, and Tab 4 `Try Watch` preview in `quick-reference.html` with `http:`/`https:`-guarded `HEAD` probe for `simulator.html`.
+
+### Changed
+- **Boilerplate Upgrade (`v1.7.13` → `v1.7.14`)**: Synced 14 managed files including `bp-verify` enforcement in `tools/project.py`, `tools/fw_version_flags.py`, `03. Testing/host/test_wasm_sim.py`, `BP-01..04`, and mirrored skills. Marked and verified `BP-01` `1.2`, `BP-02` `1.1`, `BP-03` `1.1`, and `BP-04` `1.0` in `project-status.json`.
+
 ## [v1.2.6] - 2026-12-23
 
 ### Added

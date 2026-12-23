@@ -152,6 +152,68 @@ _BP_ID_RE = re.compile(r"\*\*Blueprint-ID:\*\*\s*`([^`]+)`")
 _BP_VER_RE = re.compile(r"\*\*Blueprint-Version:\*\*\s*`([^`]+)`")
 _BP_APPLIES_RE = re.compile(r"\*\*Applies-To:\*\*\s*(.+)")
 _BP_TITLE_RE = re.compile(r"^#\s+(?:BP-\d+:\s*)?(.+)$", re.MULTILINE)
+_BP_VERIFY_BLOCK_RE = re.compile(r"```json\s+bp-verify\s*\n(.*?)\n```", re.DOTALL)
+
+
+def parse_blueprint_checks(bp_path: Path) -> list[dict[str, Any]]:
+    """Parse machine-verifiable regex checks from a blueprint's ```json bp-verify block."""
+    text = Path(bp_path).read_text(encoding="utf-8")
+    checks: list[dict[str, Any]] = []
+    for match in _BP_VERIFY_BLOCK_RE.finditer(text):
+        payload = json.loads(match.group(1))
+        items = payload.get("checks") if isinstance(payload, dict) else None
+        if not isinstance(items, list):
+            raise ValueError(f"Invalid bp-verify block in {bp_path}: expected object with 'checks' list.")
+        for item in items:
+            if not isinstance(item, dict) or not item.get("paths") or not item.get("patterns"):
+                raise ValueError(f"Invalid bp-verify check entry in {bp_path}: {item!r}")
+            checks.append({
+                "label": str(item.get("label") or item["paths"][0]),
+                "paths": [str(p) for p in item["paths"]],
+                "patterns": [str(p) for p in item["patterns"]],
+            })
+    return checks
+
+
+def verify_blueprint(root: Path, bp_id: str) -> list[str]:
+    """Verify that a repository satisfies every bp-verify check for bp_id."""
+    root = Path(root)
+    norm_id = bp_id.strip().upper()
+    bp_map = {bp["id"]: bp for bp in discover_blueprints(root)}
+    if norm_id not in bp_map:
+        return [f"Unknown blueprint ID: {bp_id!r}. Available: {', '.join(sorted(bp_map))}"]
+    bp = bp_map[norm_id]
+    checks = parse_blueprint_checks(root / bp["path"])
+    errors: list[str] = []
+    for chk in checks:
+        target = next((root / rel for rel in chk["paths"] if (root / rel).is_file()), None)
+        if target is None:
+            errors.append(f"{norm_id} [{chk['label']}]: missing file ({', '.join(chk['paths'])})")
+            continue
+        content = target.read_text(encoding="utf-8")
+        rel_name = target.relative_to(root).as_posix()
+        for pat in chk["patterns"]:
+            if not re.search(pat, content, re.MULTILINE):
+                errors.append(f"{norm_id} [{chk['label']}]: missing pattern `{pat}` in {rel_name}")
+    return errors
+
+
+def verify_applied_blueprints(root: Path) -> list[str]:
+    """Verify all blueprints recorded at their current version in a project checkout."""
+    root = Path(root)
+    state = read_status(root)
+    if state.get("kind") != "project":
+        return []
+    applied = state.get("blueprints")
+    if not isinstance(applied, dict) or not applied:
+        return []
+    bp_map = {bp["id"]: bp for bp in discover_blueprints(root)}
+    errors: list[str] = []
+    for bp_id, applied_ver in sorted(applied.items()):
+        bp = bp_map.get(bp_id)
+        if bp is not None and applied_ver == bp["version"]:
+            errors.extend(verify_blueprint(root, bp_id))
+    return errors
 
 
 def discover_blueprints(root: Path) -> list[dict[str, str]]:
@@ -194,7 +256,7 @@ def blueprint_status_list(root: Path) -> list[dict[str, Any]]:
     return rows
 
 
-def mark_blueprint(root: Path, bp_id: str) -> dict[str, Any]:
+def mark_blueprint(root: Path, bp_id: str, *, force: bool = False) -> dict[str, Any]:
     root = Path(root)
     state = read_status(root)
     if state.get("kind") != "project":
@@ -203,6 +265,14 @@ def mark_blueprint(root: Path, bp_id: str) -> dict[str, Any]:
     norm_id = bp_id.strip().upper()
     if norm_id not in bp_map:
         raise ValueError(f"Unknown blueprint ID: {bp_id!r}. Available: {', '.join(sorted(bp_map))}")
+    if not force:
+        errors = verify_blueprint(root, norm_id)
+        if errors:
+            raise ValueError(
+                f"Cannot mark {norm_id} applied; missing requirements:\n  - "
+                + "\n  - ".join(errors)
+                + "\n(Implement the missing items or pass --force only for deliberate waivers.)"
+            )
     applied = dict(state.get("blueprints") or {})
     applied[norm_id] = bp_map[norm_id]["version"]
     state["blueprints"] = applied
@@ -384,6 +454,7 @@ def check(root):
         "tools/release_package.py",
         "tools/flash_update.py",
         "tools/png_inspect.py",
+        "tools/fw_version_flags.py",
         header_banner,
         "04. Documentation/USER_MANUAL.md",
         "04. Documentation/PROJECTS.md",
@@ -454,6 +525,9 @@ def check(root):
     doc_profile_errors = check_documentation.check_profile_consistency(root)
     if doc_profile_errors:
         raise ValueError("; ".join(doc_profile_errors))
+    bp_errors = verify_applied_blueprints(root)
+    if bp_errors:
+        raise ValueError("Blueprint verification failed: " + "; ".join(bp_errors))
     return state
 
 
@@ -1496,6 +1570,9 @@ def doctor_report(root=ROOT, *, offline=False, remote_url=None):
         "layout_ok": layout_ok,
         "layout_error": layout_error,
         "security_audit_findings": len(findings),
+        "blueprints_pending_updates": [
+            row["id"] for row in blueprint_status_list(root) if row["status"] == "update-available"
+        ],
         "toolchains": {
             "pio": pio,
             "g++": gxx,
@@ -1530,6 +1607,9 @@ def print_doctor(report):
     _print_online_sync_lines(report.get("online") or {}, state=report.get("project_status"))
     print(f"Layout & skill parity: {'OK' if report['layout_ok'] else 'FAILED: ' + str(report['layout_error'])}")
     print(f"Security audit: {report['security_audit_findings']} finding(s)")
+    pending_bps = report.get("blueprints_pending_updates") or []
+    if pending_bps:
+        print(f"Blueprints with updates available: {', '.join(pending_bps)} (run `python tools/project.py blueprints`)")
     tools_info = report["toolchains"]
     print("Optional & firmware toolchains:")
     print(f"  pio: {'found' if tools_info['pio'] else 'missing (required for firmware/native C++ builds)'}")
@@ -1817,10 +1897,13 @@ def main():
     upgrade.add_argument("--managed-only", action="store_true", help="Only apply 'managed' paths, skipping 'merge' paths.")
     upgrade.add_argument("--remote-url", default=None, help=argparse.SUPPRESS)
 
-    bp_cmd = commands.add_parser("blueprints", help="List or record adopted managed Feature Blueprints.")
+    bp_cmd = commands.add_parser("blueprints", help="List, verify, or record adopted managed Feature Blueprints.")
     bp_mode = bp_cmd.add_mutually_exclusive_group()
-    bp_mode.add_argument("--mark", default=None, help="Record blueprint ID (e.g. BP-01) as applied in project-status.json.")
+    bp_mode.add_argument("--mark", default=None, help="Verify and record blueprint ID (e.g. BP-01) as applied in project-status.json.")
     bp_mode.add_argument("--unmark", default=None, help="Remove blueprint ID from project-status.json.")
+    bp_mode.add_argument("--verify", action="store_true", help="Verify bp-verify checks for --id or all adopted blueprints.")
+    bp_cmd.add_argument("--id", default=None, help="Blueprint ID to verify when using --verify.")
+    bp_cmd.add_argument("--force", action="store_true", help="Bypass bp-verify checks when using --mark.")
     bp_cmd.add_argument("--json", action="store_true", help="Output JSON.")
 
     sync_gh = commands.add_parser("sync-github", help="Sync description, topics, and homepage from tools/branding.json.")
@@ -1992,8 +2075,26 @@ def main():
                 if res["conflicts"]:
                     raise ValueError("Upgrade applied with 3-way conflicts: " + ", ".join(res["conflicts"]))
         elif args.command == "blueprints":
+            if args.verify:
+                if args.id:
+                    errors = verify_blueprint(ROOT, args.id)
+                    target_desc = args.id.strip().upper()
+                else:
+                    errors = verify_applied_blueprints(ROOT)
+                    target_desc = "adopted blueprints"
+                if args.json:
+                    print(json.dumps({"ok": not errors, "target": target_desc, "errors": errors}, indent=2, ensure_ascii=False))
+                elif errors:
+                    print(f"Blueprint verification FAILED ({target_desc}):")
+                    for err in errors:
+                        print(f"  - {err}")
+                else:
+                    print(f"Blueprint verification OK ({target_desc}).")
+                if errors:
+                    raise ValueError(f"Blueprint verification failed ({len(errors)} issue(s)).")
+                return
             if args.mark:
-                mark_blueprint(ROOT, args.mark)
+                mark_blueprint(ROOT, args.mark, force=args.force)
             elif args.unmark:
                 unmark_blueprint(ROOT, args.unmark)
             rows = blueprint_status_list(ROOT)
@@ -2002,11 +2103,11 @@ def main():
             elif not rows:
                 print("No managed Feature Blueprints found.")
             else:
-                print(f"{'ID':<7} {'VER':<6} {'STATUS':<17} {'TITLE'}")
-                print("-" * 72)
+                print(f"{'ID':<7} {'VER':<8} {'STATUS':<17} {'TITLE'}")
+                print("-" * 74)
                 for row in rows:
                     ver_col = row["version"] if not row["applied_version"] or row["applied_version"] == row["version"] else f"{row['applied_version']}->{row['version']}"
-                    print(f"{row['id']:<7} {ver_col:<6} {row['status']:<17} {row['title']}")
+                    print(f"{row['id']:<7} {ver_col:<8} {row['status']:<17} {row['title']}")
         elif args.command == "sync-github":
             plan = sync_github_metadata(
                 ROOT,

@@ -27,12 +27,15 @@ Use this skill whenever a debugging session, feature pass, or CI run in a derive
 
 ---
 
-## 2. Sanitization & Evidence Gate
+## 2. Mandatory Diff-Inventory, Sanitization & Evidence Gate
 
-Before extracting anything upstream:
-1. **Strip app-specific identifiers** — generalize examples to C152 / StopWatch patterns unless crediting a public sibling repo (`m5stack-stopwatch-*`).
-2. **Verify zero secrets or personal paths** — run `python tools/security_audit.py` on the boilerplate checkout.
-3. **Attach concrete evidence** — include one of:
+Before extracting anything upstream from a sibling PR or commit:
+1. **Run a full diff inventory — never summarize from memory**:
+   - Inspect `git show --stat <sha>` (or `gh pr view <num> --json files`) and list every changed file, tool, UI control, and security/reliability fix.
+   - Classify each item explicitly as: **Managed tool**, **Blueprint + `bp-verify` check**, or **App-specific (leave local)**, and record why any item is excluded.
+2. **Strip app-specific identifiers** — generalize examples to C152 / StopWatch patterns unless crediting a public sibling repo (`m5stack-stopwatch-*`).
+3. **Verify zero secrets or personal paths** — run `python tools/security_audit.py` on the boilerplate checkout.
+4. **Attach concrete evidence** — include one of:
    - Host unit tests (`python -B -m unittest discover -s "03. Testing/host"`),
    - Reproducible CI / `pio` / benchmark metrics (`tools/bench_hw.py`), or
    - Physical C152 hardware verification (date, firmware SHA, setup, observed result).

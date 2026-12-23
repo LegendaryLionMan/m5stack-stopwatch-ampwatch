@@ -319,7 +319,7 @@
       @page { size: auto; margin: 9mm; }
       :root { background: #fff; font-size: 9pt; line-height: 1.32; }
       body { max-width: none; padding: 0; }
-      .nav-bar, #tab-setup, #tab-live { display: none !important; }
+      .nav-bar, #tab-setup, #tab-live, #tab-sim { display: none !important; }
       #tab-qrc { display: block !important; }
       .hero { background: #080c14; -webkit-print-color-adjust: exact; print-color-adjust: exact; padding: 10px 14px; }
       .card, .diagram-card, figure, table { border-color: #9bb0cb; }
@@ -376,7 +376,12 @@
 <style>
 
 
-@media screen{.nav-bar .tab-btn,.nav-bar .btn,.menu button,button#print,#tab-qrc a{min-width:44px!important;min-height:44px!important;display:inline-flex;align-items:center;justify-content:center} :is(a,button):focus-visible{outline:3px solid #107bd9;outline-offset:3px}}
+@media screen{.nav-bar .tab-btn,.nav-bar .btn,.menu button,button#print,#tab-qrc a,#tab-sim button,#tab-sim a.btn{min-width:44px!important;min-height:44px!important;display:inline-flex;align-items:center;justify-content:center} :is(a,button):focus-visible{outline:3px solid #107bd9;outline-offset:3px}}
+.sim-layout{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:start}
+#sim-canvas{width:min(380px,100%);height:auto;aspect-ratio:1/1;border-radius:50%;background:#000;border:3px solid #2b7a38;display:block;margin:0 auto}
+.sim-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sim-status{margin-top:10px;padding:9px 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface-alt);font-family:Consolas,"SFMono-Regular",monospace;font-size:12.5px}
+@media (max-width:780px){.sim-layout{grid-template-columns:1fr}}
 @media screen{:root[data-theme="light"] .llm-map{--paper:#fff;--card:#f2f6fc;--ink:#122644;--body:#304763;--edge:#bed0e8;--blue:#1654b1;--red:#b83427}:root[data-theme="dark"] .llm-map{--paper:#101a2c;--card:#18263d;--ink:#f6f9ff;--body:#ccdaed;--edge:#395172;--blue:#235fbc;--red:#b33127}}
 @media print{@page{size:A4 portrait;margin:10mm} :root{color-scheme:light;--bg:#fff;--surface:#fff;--surface-alt:#eef3fb;--ink:#111822;--heading:#162844;--muted:#4b5a6d;--border:#c9d5e6} .theme-btn{display:none!important} body>header, body>nav,#tab-qrc>:not(.llm-map){display:none!important} html,body,#tab-qrc{padding:0!important;margin:0!important;width:100%!important;background:white!important}#tab-qrc>.llm-map{display:block!important;--paper:#fff;--card:#f2f6fc;--ink:#122644;--body:#304763;--edge:#bed0e8}}
 </style>
@@ -404,6 +409,7 @@
       <button class="tab-btn active" data-tab="qrc" role="tab" aria-selected="true">Quick Reference Card</button>
       <button class="tab-btn" data-tab="setup" role="tab" aria-selected="false">Stations &amp; Setup</button>
       <button class="tab-btn" data-tab="live" role="tab" aria-selected="false">Live Radio &amp; Logs</button>
+      <button class="tab-btn" data-tab="sim" role="tab" aria-selected="false">Try Watch</button>
     </div>
     <div class="conn-bar">
       <span id="conn-badge" class="conn-dot">Not connected</span>
@@ -714,10 +720,40 @@
         <div class="telem-box"><div class="k">Battery</div><div id="t-bat" class="v">--</div></div>
         <div class="telem-box"><div class="k">Wi-Fi / RSSI</div><div id="t-wifi" class="v">--</div></div>
         <div class="telem-box"><div class="k">RAM / CPU</div><div id="t-mem" class="v">--</div></div>
+        <div class="telem-box"><div class="k">Firmware</div><div id="t-fw" class="v">--</div></div>
       </div>
       <div id="t-track" class="status-banner" style="margin-top:10px">Stream Title: --</div>
       <div id="t-health" class="status-banner" style="margin-top:8px">Connect watch over USB or HTTP Portal to inspect live radio state, battery, crash health, and event logs.</div>
       <div id="live-logs" class="log-box">Waiting for watch logs...</div>
+    </div>
+  </section>
+
+  <section id="tab-sim" class="tab-panel">
+    <h2>Interactive AMP Watch Preview (100% Offline)</h2>
+    <div class="card">
+      <div class="sim-layout">
+        <canvas id="sim-canvas" width="468" height="468" role="img" aria-label="Interactive AMP Watch preview display"></canvas>
+        <div>
+          <div class="sim-controls">
+            <button type="button" class="btn" id="sim-btn-a" onclick="simBtnA()">Left: Mode (A)</button>
+            <button type="button" class="btn" id="sim-btn-b" onclick="simBtnB()">Right: Next (B)</button>
+            <button type="button" class="btn teal" id="sim-btn-play" onclick="simTogglePlay()">Play / Stop (P)</button>
+            <button type="button" class="btn sec" id="sim-btn-prev" onclick="simPrevStation()">Prev Station (R)</button>
+            <button type="button" class="btn sec" id="sim-btn-vdown" onclick="simVolStep(-5)">Vol -5% (-)</button>
+            <button type="button" class="btn sec" id="sim-btn-vup" onclick="simVolStep(5)">Vol +5% (+)</button>
+            <button type="button" class="btn sec" id="sim-btn-eq" onclick="simCycleEq()">Cycle EQ (E)</button>
+            <button type="button" class="btn sec" id="sim-btn-aod" onclick="simToggleAod()">AOD Dim (O)</button>
+          </div>
+          <div id="sim-status" class="sim-status">Mode: RADIO · PLAY · Vol 65% · BASS</div>
+          <p class="subtitle" style="margin-top:10px;color:var(--muted)">
+            Keyboard: <code>A</code> Mode · <code>B</code> Next/Subpage · <code>P</code> Play/Stop · <code>R</code> Prev · <code>E</code> EQ · <code>+</code>/<code>-</code> Vol · <code>O</code> AOD · <code>Ctrl/Cmd+S</code> Save (Setup) · <code>Alt+1..4</code> Tabs.
+          </p>
+          <div id="wasm-sim-link" class="status-banner" style="display:none;margin-top:10px">
+            <strong>Pixel-identical C++ LVGL 9.6 WASM build available:</strong>
+            <a id="wasm-sim-anchor" class="btn sec" style="margin-left:8px">Open Full WASM Simulator</a>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -1382,19 +1418,25 @@
     let serialEpoch = 0;
     let httpBase = '';
     let httpToken = '';
+    let httpEpoch = 0;
     let nextSerialReqId = 1;
     const pendingSerialRequests = new Map();
 
-    document.querySelectorAll('.tab-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.tab-btn').forEach(b => {
-          b.classList.toggle('active', b === btn);
-          b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
-        });
-        document.querySelectorAll('.tab-panel').forEach(p => {
-          p.classList.toggle('active', p.id === 'tab-' + btn.dataset.tab);
-        });
+    function switchToTab(name) {
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        const active = b.dataset.tab === name;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', active ? 'true' : 'false');
       });
+      document.querySelectorAll('.tab-panel').forEach(p => {
+        p.classList.toggle('active', p.id === 'tab-' + name);
+      });
+      if (name === 'sim') simStartLoop();
+      else simStopLoop();
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchToTab(btn.dataset.tab));
     });
 
     function renderStationEditor() {
@@ -1616,21 +1658,41 @@
       return p;
     }
 
-    function httpHeaders(extra) {
-      const h = Object.assign({}, extra || {});
-      const tok = httpToken || $('http-token').value.trim();
-      if (tok) h['X-Setup-Token'] = tok;
-      return h;
+    function clearHotspotSession(message, clearKey = true) {
+      httpEpoch++;
+      httpBase = '';
+      httpToken = '';
+      if (clearKey) $('http-token').value = '';
+      $('setup-msg').textContent = message;
+      if (serialPort) return;
+      stopAutoRefresh();
+      setConnBadge('Not connected', false);
+      for (const id of ['t-radio', 't-bat', 't-wifi', 't-mem', 't-fw']) {
+        if ($(id)) $(id).textContent = '--';
+      }
+      if ($('t-track')) $('t-track').textContent = 'Stream Title: --';
+      if ($('t-health')) $('t-health').textContent = message;
+      if ($('btn-erase-core')) $('btn-erase-core').style.display = 'none';
+      $('live-logs').textContent = message;
+      renderScanOptions([]);
+      hidePortalQr();
     }
 
-    async function httpFetchJson(url, opts) {
+    async function httpFetchJson(url, opts, token = httpToken) {
+      const epoch = httpEpoch;
       const o = Object.assign({}, opts || {});
-      o.headers = httpHeaders(o.headers);
+      o.headers = Object.assign({}, o.headers || {}, { 'X-Setup-Token': token });
       const res = await fetch(url, o);
       let data = null;
       try { data = await res.json(); } catch (_) { data = { ok: false, error: 'http_' + res.status }; }
+      if (epoch !== httpEpoch) throw new Error('Watch hotspot connection changed.');
+      if (res.status === 403 && data && data.error === 'ap_only') {
+        throw new Error('Watch portal is only reachable on the watch SoftAP (http://192.168.4.1). Connect to the watch Wi-Fi hotspot.');
+      }
       if (res.status === 401 || res.status === 403) {
-        throw new Error('Unauthorized — enter the Setup Key shown on your watch (System Page 3).');
+        const message = 'Watch hotspot disconnected. Enter the Setup Key shown on System Page 3.';
+        clearHotspotSession(message);
+        throw new Error(message);
       }
       if (!res.ok && (!data || data.ok !== false)) {
         throw new Error('HTTP ' + res.status);
@@ -1673,11 +1735,14 @@
         $('setup-msg').textContent = 'Enter the on-watch Setup Key shown on System Page 3 first.';
         return;
       }
-      httpToken = tok;
+      clearHotspotSession('Connecting to the Watch HTTP Portal.', false);
+      const epoch = httpEpoch;
       try {
-        const st = await httpFetchJson(candidate + '/api/status');
+        const st = await httpFetchJson(candidate + '/api/status', undefined, tok);
         if (st && st.ok) {
           httpBase = candidate;
+          httpToken = tok;
+          if (serialPort) return;
           setConnBadge('HTTP ' + candidate.replace(/^https?:\/\//, ''), true);
           $('setup-msg').textContent = 'Connected to Watch HTTP Portal at ' + httpBase;
           updateTelemetryUi(st);
@@ -1685,7 +1750,7 @@
           await refreshTelemetry();
         }
       } catch (e) {
-        $('setup-msg').textContent = 'HTTP link failed: ' + e.message;
+        if (epoch === httpEpoch) $('setup-msg').textContent = 'HTTP link failed: ' + e.message;
       }
     }
 
@@ -1774,9 +1839,11 @@
           if (r.ok && r.config) applyConfigToForm(r.config);
           $('setup-msg').textContent = 'Loaded active stations & settings from Watch flash via USB.';
         } else if (httpBase) {
+          const epoch = httpEpoch;
           const cf = await httpFetchJson(httpBase + '/api/config');
           applyConfigToForm(cf);
           const sc = await httpFetchJson(httpBase + '/api/scan').catch(() => ({ aps: [] }));
+          if (epoch !== httpEpoch) return;
           renderScanOptions(sc.aps || []);
           $('setup-msg').textContent = 'Loaded active stations & settings via Watch HTTP Portal.';
         } else {
@@ -1868,6 +1935,7 @@
         ? ((st.wifi_ssid ? st.wifi_ssid + ' · ' : '') + (st.ip || 'ON') + ' (' + st.rssi + ' dBm)')
         : (st.ap ? ('AP ' + st.ap_ssid) : ('Offline' + (st.wifi_count ? ' (' + st.wifi_count + ' saved)' : '')));
       $('t-mem').textContent = (st.dram_kb || 0) + 'K / ' + (st.cpu_mhz || 240) + ' MHz';
+      if ($('t-fw')) $('t-fw').textContent = st.fw_version ? ('v' + st.fw_version) : '--';
       $('t-health').textContent =
         'Reset: ' + (st.reset_reason || 'power-on') +
         ' · Crash Strikes: ' + (st.boot_strikes || 0) +
@@ -1882,6 +1950,7 @@
     }
 
     async function refreshTelemetry() {
+      const epoch = httpEpoch;
       try {
         if (serialPort) {
           const st = await sendSerialCmd({ cmd: 'get_status' });
@@ -1895,12 +1964,14 @@
             httpFetchJson(httpBase + '/api/status'),
             httpFetchJson(httpBase + '/api/logs')
           ]);
+          if (epoch !== httpEpoch) return;
           updateTelemetryUi(st);
           if (lg && lg.logs) {
             $('live-logs').textContent = lg.logs.join('\n') || '(ring log empty)';
           }
         }
       } catch (e) {
+        if (epoch !== httpEpoch) return;
         appendLogLine('[hub] refresh error: ' + e.message);
       }
     }
@@ -1937,6 +2008,213 @@ ${wifiDefs}
 
     renderWifiList();
     renderStationEditor();
+
+    // --- Interactive Offline AMP Watch Tab 4 Canvas Preview ---
+    const SIM_MODES = ['RADIO', 'PLAYLIST', 'SYSTEM'];
+    const SIM_EQ = ['BASS', 'FLAT', 'VOCAL', 'LOUD'];
+    let simModeIdx = 0;
+    let simSysPage = 0;
+    let simPlaying = true;
+    let simAod = false;
+    let simEqIdx = 0;
+    let simVol = 65;
+    let simRaf = 0;
+
+    function simUpdateStatus() {
+      const el = $('sim-status');
+      if (!el) return;
+      const modeName = SIM_MODES[simModeIdx];
+      const playTxt = simPlaying ? 'PLAY' : 'STOP';
+      el.textContent = 'Mode: ' + modeName + (simModeIdx === 2 ? (' P' + (simSysPage + 1)) : '') +
+        ' · ' + playTxt + ' · Vol ' + simVol + '% · ' + SIM_EQ[simEqIdx] +
+        (simAod ? ' · AOD' : '');
+    }
+    function simBtnA() {
+      if (simAod) { simAod = false; simUpdateStatus(); simDraw(performance.now()); return; }
+      simModeIdx = (simModeIdx + 1) % 3;
+      simUpdateStatus(); simDraw(performance.now());
+    }
+    function simBtnB() {
+      if (simAod) { simAod = false; simUpdateStatus(); simDraw(performance.now()); return; }
+      if (simModeIdx === 2) simSysPage = (simSysPage + 1) % 3;
+      else if (stationsList.length > 0) activeStationIdx = (activeStationIdx + 1) % stationsList.length;
+      simUpdateStatus(); simDraw(performance.now());
+    }
+    function simPrevStation() {
+      simAod = false;
+      if (stationsList.length > 0) activeStationIdx = (activeStationIdx + stationsList.length - 1) % stationsList.length;
+      simUpdateStatus(); simDraw(performance.now());
+    }
+    function simTogglePlay() { simAod = false; simPlaying = !simPlaying; simUpdateStatus(); simDraw(performance.now()); }
+    function simVolStep(d) { simAod = false; simVol = Math.max(0, Math.min(100, simVol + d)); simUpdateStatus(); simDraw(performance.now()); }
+    function simCycleEq() { simAod = false; simEqIdx = (simEqIdx + 1) % SIM_EQ.length; simUpdateStatus(); simDraw(performance.now()); }
+    function simToggleAod() { simAod = !simAod; simUpdateStatus(); simDraw(performance.now()); }
+
+    function simDraw(ts) {
+      const c = $('sim-canvas');
+      if (!c) return;
+      const ctx = c.getContext('2d');
+      const W = 468, CX = 234, CY = 234;
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, W, W);
+
+      // Bezel 46-brick Bass (left) / Treble (right) VU visualizer with silver peak cap.
+      const bricks = 46;
+      const bassLv = simPlaying && !simAod ? Math.floor(18 + 18 * Math.abs(Math.sin(ts / 260))) : 0;
+      const trebLv = simPlaying && !simAod ? Math.floor(14 + 22 * Math.abs(Math.sin(ts / 190 + 1.1))) : 0;
+      for (let i = 0; i < bricks; i++) {
+        const f = i / (bricks - 1);
+        const la = (Math.PI * 0.54) + f * (Math.PI * 0.92);
+        const ra = (Math.PI * 0.46) - f * (Math.PI * 0.92);
+        const drawBrick = (ang, lit, peak) => {
+          ctx.save();
+          ctx.translate(CX + Math.cos(ang) * 218, CY + Math.sin(ang) * 218);
+          ctx.rotate(ang + Math.PI / 2);
+          ctx.fillStyle = peak ? '#c9d1d9' : (lit ? '#00e600' : '#101d12');
+          ctx.fillRect(-5, -2.5, 10, 5);
+          ctx.restore();
+        };
+        drawBrick(la, i < bassLv, simPlaying && !simAod && i === bassLv + 2);
+        drawBrick(ra, i < trebLv, simPlaying && !simAod && i === trebLv + 2);
+      }
+
+      if (simAod) {
+        ctx.fillStyle = '#2d4f32';
+        ctx.font = 'bold 20px Consolas, monospace';
+        ctx.textAlign = 'center';
+        const st = stationsList[activeStationIdx] || { name: 'AMP WATCH' };
+        ctx.fillText(st.name.slice(0, 14), CX, CY - 4);
+        ctx.font = '14px Consolas, monospace';
+        ctx.fillText(simPlaying ? 'PLAY · AOD' : 'STOP · AOD', CX, CY + 22);
+        return;
+      }
+
+      // Main Winamp shell.
+      ctx.fillStyle = '#1d2432';
+      ctx.fillRect(66, 108, 336, 250);
+      ctx.strokeStyle = '#6c778b';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(66, 108, 336, 250);
+      ctx.fillStyle = '#283652';
+      ctx.fillRect(68, 110, 332, 22);
+      ctx.fillStyle = '#e6eef9';
+      ctx.font = 'bold 12px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('AMP WATCH · ' + SIM_MODES[simModeIdx], CX, 125);
+
+      const st = stationsList[activeStationIdx] || { name: 'FIP JAZZ' };
+      if (simModeIdx === 0) {
+        ctx.fillStyle = '#000';
+        ctx.fillRect(78, 142, 312, 74);
+        ctx.fillStyle = '#00ff2a';
+        ctx.font = 'bold 22px Consolas, monospace';
+        ctx.fillText(st.name.slice(0, 16), CX, 173);
+        const scrollText = (simPlaying ? 'CHET BAKER - ALMOST BLUE *** ' : 'PRESS PLAY OR [B] NEXT *** ');
+        const step = Math.floor(ts / 333) % scrollText.length;
+        ctx.font = '13px Consolas, monospace';
+        ctx.fillText((scrollText + scrollText).slice(step, step + 28), CX, 200);
+        ctx.fillStyle = '#9aa8bd';
+        ctx.font = '12px Consolas, monospace';
+        ctx.fillText((simPlaying ? '128 kbps · 48 kHz · PLAY' : 'STOPPED') + ' · EQ ' + SIM_EQ[simEqIdx], CX, 240);
+        ctx.fillStyle = '#0b1118';
+        ctx.fillRect(102, 260, 264, 18);
+        ctx.fillStyle = '#00d900';
+        ctx.fillRect(104, 262, Math.round(2.6 * simVol), 14);
+        ctx.fillStyle = '#dbe4ee';
+        ctx.fillText('VOL ' + simVol + '%', CX, 298);
+        ctx.fillStyle = '#475569';
+        for (let i = 0; i < 6; i++) ctx.fillRect(78 + i * 53, 314, 47, 30);
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 11px Consolas, monospace';
+        ['<<', 'PLAY', 'STOP', '>>', 'EQ', 'PL'].forEach((lbl, i) => ctx.fillText(lbl, 101 + i * 53, 333));
+      } else if (simModeIdx === 1) {
+        ctx.fillStyle = '#000';
+        ctx.fillRect(78, 142, 312, 200);
+        ctx.textAlign = 'left';
+        ctx.font = '14px Consolas, monospace';
+        const show = stationsList.slice(0, 8);
+        show.forEach((item, idx) => {
+          const active = idx === activeStationIdx;
+          if (active) { ctx.fillStyle = '#0f3d1e'; ctx.fillRect(82, 148 + idx * 23, 304, 21); }
+          ctx.fillStyle = active ? '#7dff7d' : '#00d62a';
+          ctx.fillText((idx + 1) + '. ' + item.name.slice(0, 20), 90, 163 + idx * 23);
+        });
+      } else {
+        ctx.fillStyle = '#000';
+        ctx.fillRect(78, 142, 312, 200);
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#00f02a';
+        ctx.font = '13px Consolas, monospace';
+        const lines = simSysPage === 0
+          ? ['SYSTEM P1 · DIAG', 'WiFi: OK (-54 dBm)', 'Buf: 256K PSRAM (94%)', 'Bat: 92% · 4120 mV', 'HWM: 2180 words']
+          : (simSysPage === 1
+            ? ['SYSTEM P2 · LOGS', 'Boot OK (strikes=0)', 'Radio: ' + (simPlaying ? 'PLAY' : 'STOP'), 'Station: ' + st.name.slice(0, 16), 'Vol: ' + simVol + '%']
+            : ['SYSTEM P3 · PORTAL', 'SoftAP: RADIO-SW-8074', 'URL: 192.168.4.1', 'Key: USB-ONLY', 'HTTP: 401/403 Guard']);
+        lines.forEach((ln, i) => ctx.fillText(ln, 92, 174 + i * 28));
+      }
+    }
+
+    function simLoop(ts) {
+      simDraw(ts);
+      simRaf = requestAnimationFrame(simLoop);
+    }
+    function simStartLoop() {
+      simUpdateStatus();
+      simDraw(performance.now());
+      if (simRaf) return;
+      simRaf = requestAnimationFrame(simLoop);
+    }
+    function simStopLoop() {
+      if (!simRaf) return;
+      cancelAnimationFrame(simRaf);
+      simRaf = 0;
+    }
+
+    if (location.protocol === 'http:' || location.protocol === 'https:') {
+      const wasmCard = $('wasm-sim-link');
+      const wasmAnchor = $('wasm-sim-anchor');
+      if (wasmCard && wasmAnchor) {
+        const simUrl = new URL('simulator.html', location.href).href;
+        fetch(simUrl, { method: 'HEAD' }).then(r => {
+          if (r.ok) {
+            wasmAnchor.href = simUrl;
+            wasmCard.style.display = 'block';
+          }
+        }).catch(() => {});
+      }
+    }
+
+    document.addEventListener('keydown', ev => {
+      if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's') {
+        if ($('tab-setup').classList.contains('active')) {
+          ev.preventDefault();
+          saveWatchConfig();
+        }
+        return;
+      }
+      if (ev.altKey && ['1', '2', '3', '4'].includes(ev.key)) {
+        ev.preventDefault();
+        switchToTab(['qrc', 'setup', 'live', 'sim'][parseInt(ev.key, 10) - 1]);
+        return;
+      }
+      if (ev.key === 'Escape' && editingWifiIdx >= 0) {
+        cancelWifiEdit();
+        return;
+      }
+      const tag = (ev.target && ev.target.tagName) || '';
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return;
+      if ($('tab-sim').classList.contains('active')) {
+        const k = ev.key.toLowerCase();
+        if (k === 'a') simBtnA();
+        else if (k === 'b') simBtnB();
+        else if (k === 'p') simTogglePlay();
+        else if (k === 'r') simPrevStation();
+        else if (k === 'e') simCycleEq();
+        else if (k === '-' || k === '_') simVolStep(-5);
+        else if (k === '+' || k === '=') simVolStep(5);
+        else if (k === 'o') simToggleAod();
+      }
+    });
   </script>
 </body>
 </html>
